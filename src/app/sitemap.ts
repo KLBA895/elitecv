@@ -1,8 +1,11 @@
 import type { MetadataRoute } from "next";
+import { isPreviewDeployment } from "../lib/deployment";
 
 const baseUrl = "https://www.elitecv.ch";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  // Never advertise production Swiss URLs from the development/preview sitemap.
+  if (isPreviewDeployment()) return [];
   const lastModified = new Date();
 
   return [

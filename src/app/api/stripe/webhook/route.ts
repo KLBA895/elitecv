@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
+import { isPreviewDeployment } from "@/lib/deployment";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   generateAccessCode,
@@ -18,6 +19,15 @@ if (!webhookSecret) {
 const stripeWebhookSecret: string = webhookSecret;
 
 export async function POST(req: NextRequest) {
+  // Never let preview deployments reach the existing fulfillment system,
+  // even if live webhook credentials were accidentally configured there.
+  if (isPreviewDeployment()) {
+    return NextResponse.json(
+      { received: false, error: "Live-Webhook ist in der Vorschau deaktiviert." },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   let claimedSessionId: string | null = null;
   const body = await req.text();
   const signature = req.headers.get("stripe-signature");
@@ -58,6 +68,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Only evaluate this field after verifying the Stripe signature above.
+  // A sandbox event must never create a live order, code or email.
+  if (event.livemode !== true) {
+    return NextResponse.json({ received: true, ignored: "test-mode" });
+  }
+
   try {
     const isSuccessfulCheckoutEvent =
       event.type ===
@@ -73,6 +89,12 @@ export async function POST(req: NextRequest) {
 
     const session =
       event.data.object as Stripe.Checkout.Session;
+
+    // Defense in depth: exclude test sessions and preview-tagged sessions
+    // before the first database or email side effect.
+    if (session.livemode !== true || session.metadata?.elitecv_mode === "dach-preview") {
+      return NextResponse.json({ received: true, ignored: "preview-session" });
+    }
 
     /*
      * Bei checkout.session.completed kann die Zahlung

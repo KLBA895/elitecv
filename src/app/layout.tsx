@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { GoogleAnalytics } from "@next/third-parties/google";
+import { isPreviewDeployment } from "../lib/deployment";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
 });
+
+const preview = isPreviewDeployment();
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.elitecv.ch"),
@@ -20,10 +23,14 @@ export const metadata: Metadata = {
     "Professionellen CV für die Schweiz erstellen oder optimieren lassen. EliteCV bietet CV Generator, ATS-orientierte CVs, Executive CVs und LinkedIn-Optimierung.",
 
   alternates: {
-    canonical: "/",
+    canonical: preview ? null : "/",
   },
 
-  robots: {
+  robots: preview ? {
+    index: false,
+    follow: false,
+    googleBot: { index: false, follow: false },
+  } : {
     index: true,
     follow: true,
     googleBot: {
@@ -40,7 +47,7 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
 
-  openGraph: {
+  openGraph: preview ? null : {
     title: "CV erstellen & optimieren Schweiz | EliteCV",
     description:
       "Professionelle CV-Optimierung und CV Generator für den Schweizer Arbeitsmarkt. ATS-orientiert, modern und auf Ihre Zielposition abgestimmt.",
@@ -58,7 +65,7 @@ export const metadata: Metadata = {
     type: "website",
   },
 
-  twitter: {
+  twitter: preview ? null : {
     card: "summary_large_image",
     title: "CV erstellen & optimieren Schweiz | EliteCV",
     description:
@@ -161,16 +168,18 @@ export default function RootLayout({
   return (
     <html lang="de">
       <body className={`${inter.variable} antialiased`}>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structuredData),
-          }}
-        />
+        {!preview && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(structuredData),
+            }}
+          />
+        )}
 
         {children}
 
-        <GoogleAnalytics gaId="G-36ZRQK48BQ" />
+        {!preview && <GoogleAnalytics gaId="G-36ZRQK48BQ" />}
       </body>
     </html>
   );

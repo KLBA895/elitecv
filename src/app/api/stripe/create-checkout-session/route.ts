@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
+import { isPreviewDeployment } from "@/lib/deployment";
 
 export const runtime = "nodejs";
 
@@ -132,6 +133,15 @@ function cleanMetadataText(
 }
 
 export async function POST(request: NextRequest) {
+  // The legacy endpoint can use live Stripe credentials. Never expose it
+  // in development or a Vercel preview; the new test checkout is separate.
+  if (isPreviewDeployment()) {
+    return NextResponse.json(
+      { success: false, error: "Live-Checkout ist in der Vorschau deaktiviert." },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   try {
     const body = (await request.json()) as CheckoutRequestBody;
 
