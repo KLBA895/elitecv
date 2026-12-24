@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
   // Deliberately separate from the live STRIPE_SECRET_KEY. No fallback.
   const key = process.env.ELITECV_STRIPE_TEST_SECRET_KEY?.trim();
-  if (!key || !/^sk_test_[A-Za-z0-9_]+$/.test(key)) {
+  if (!key || !/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(key)) {
     return reply({ success: false, code: "not-configured" }, 503);
   }
 
