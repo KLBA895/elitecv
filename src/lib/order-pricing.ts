@@ -139,9 +139,14 @@ export function calculateOrderPrice(input: OrderPricingInput) {
     throw new Error("Ungültiger Gesamtbetrag.");
   }
 
-  // Identische Leistungspreise unabhängig von der Zahlungsart.
-  // Das Feld bleibt für die bestehende Quote-Schnittstelle erhalten.
-  const discountCents: number = 0;
+  // CHF 9 discount for the Swiss manual TWINT premium bundle.
+  const discountCents: number =
+    market === "CH" &&
+    paymentChannel === "directTwint" &&
+    plan === "premium" &&
+    hasBilingualLetter
+      ? 900
+      : 0;
 
   return {
     market,
@@ -155,7 +160,7 @@ export function calculateOrderPrice(input: OrderPricingInput) {
     lines,
     subtotalCents,
     discountCents,
-    totalCents: subtotalCents,
+    totalCents: subtotalCents - discountCents,
   };
 }
 
