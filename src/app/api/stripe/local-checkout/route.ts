@@ -137,9 +137,9 @@ export async function POST(request: Request) {
             }
           })),
           success_url:
-            "http://127.0.0.1:3000/stripe-test?state=returned",
+            `http://127.0.0.1:3000/stripe-test?state=returned&marketHost=www.elitecv.${order.market.toLowerCase()}&lang=${order.interface_language}`,
           cancel_url:
-            "http://127.0.0.1:3000/stripe-test?state=cancelled",
+            `http://127.0.0.1:3000/stripe-test?state=cancelled&marketHost=www.elitecv.${order.market.toLowerCase()}&lang=${order.interface_language}`,
           metadata: {
             elitecv_mode: "local-order-test",
             order_id: orderId,
