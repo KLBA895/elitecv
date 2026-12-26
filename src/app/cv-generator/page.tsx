@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import React, {
   useEffect,
   useRef,
@@ -26,6 +28,24 @@ type Tab =
 
 const ELITECV_STORAGE_KEY =
   "elitecv-generator-draft-v1";
+
+type ImportPreview = {
+  personal?: Partial<CVData["personal"]>;
+  profile?: CVData["profile"];
+  achievements?: CVData["achievements"];
+  strengths?: CVData["strengths"];
+  workExperience?: CVData["workExperience"];
+  volunteerExperience?: CVData["volunteerExperience"];
+  education?: CVData["education"];
+  certificates?: CVData["certificates"];
+  languages?: CVData["languages"];
+  itSkills?: CVData["itSkills"];
+  projects?: CVData["projects"];
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export default function CVGeneratorPage() {
   const [accessGranted, setAccessGranted] =
@@ -62,7 +82,7 @@ export default function CVGeneratorPage() {
   const [
     importPreview,
     setImportPreview,
-  ] = useState<any | null>(null);
+  ] = useState<ImportPreview | null>(null);
 
   const [
     showImportedWork,
@@ -104,10 +124,8 @@ export default function CVGeneratorPage() {
     setAccessError,
   ] = useState("");
 
-  const [
-    accessExpiresAt,
-    setAccessExpiresAt,
-  ] = useState<string | null>(null);
+  const [, setAccessExpiresAt] =
+    useState<string | null>(null);
 
   const [cvData, setCVData] =
     useState<CVData>(sampleCVData);
@@ -123,13 +141,14 @@ export default function CVGeneratorPage() {
    * Gespeicherten CV-Entwurf beim Öffnen laden.
    */
   useEffect(() => {
-    try {
-      const savedDraft =
-        window.localStorage.getItem(
-          ELITECV_STORAGE_KEY
-        );
+    const timer = window.setTimeout(() => {
+      try {
+        const savedDraft =
+          window.localStorage.getItem(
+            ELITECV_STORAGE_KEY
+          );
 
-      if (savedDraft) {
+        if (savedDraft) {
         const parsedDraft =
           JSON.parse(savedDraft) as Partial<CVData>;
 
@@ -203,15 +222,18 @@ export default function CVGeneratorPage() {
             parsedDraft.usps ??
             currentData.usps,
         }));
+        }
+      } catch (error) {
+        console.error(
+          "Gespeicherter EliteCV-Entwurf konnte nicht geladen werden:",
+          error
+        );
+      } finally {
+        setDraftLoaded(true);
       }
-    } catch (error) {
-      console.error(
-        "Gespeicherter EliteCV-Entwurf konnte nicht geladen werden:",
-        error
-      );
-    } finally {
-      setDraftLoaded(true);
-    }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   /*
@@ -258,8 +280,9 @@ export default function CVGeneratorPage() {
     useState(false);
 
   useEffect(() => {
-    const savedAccess =
-      localStorage.getItem("elitecv_access");
+    const timer = window.setTimeout(() => {
+      const savedAccess =
+        window.localStorage.getItem("elitecv_access");
 
     const savedEnglish =
       localStorage.getItem("elitecv_english");
@@ -300,8 +323,11 @@ export default function CVGeneratorPage() {
       setAccessExpiresAt(
         savedExpiresAt ?? null
       );
-      setAccessGranted(true);
-    }
+        setAccessGranted(true);
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -710,7 +736,7 @@ export default function CVGeneratorPage() {
             <strong>Noch keinen Zugangscode?</strong>
             <br />
             <span style={{ opacity: 0.7 }}>
-              Don't have an access code yet?
+              Don&apos;t have an access code yet?
             </span>
           </p>
 
@@ -724,7 +750,7 @@ export default function CVGeneratorPage() {
             </span>
           </p>
 
-          <a
+          <Link
             href="/#preise"
             style={{
               display: "inline-flex",
@@ -740,7 +766,7 @@ export default function CVGeneratorPage() {
             }}
           >
             ✨ Pakete & Preise ansehen / View Packages & Prices →
-          </a>
+          </Link>
         </div>
       </div>
     );
@@ -855,10 +881,13 @@ export default function CVGeneratorPage() {
 
       const text = await response.text();
 
-      let result: any = {};
+      let result: Record<string, unknown> = {};
 
       try {
-        result = text ? JSON.parse(text) : {};
+        const parsed: unknown = text ? JSON.parse(text) : {};
+        if (isRecord(parsed)) {
+          result = parsed;
+        }
       } catch {
         result = {};
       }
@@ -867,7 +896,7 @@ export default function CVGeneratorPage() {
         console.warn("parse-cv-ai Fehler:", text);
 
         alert(
-          result.error ||
+          (typeof result.error === "string" ? result.error : null) ||
           text ||
           `CV konnte nicht ausgelesen werden. Status: ${response.status}`
         );
@@ -875,12 +904,12 @@ export default function CVGeneratorPage() {
         return;
       }
 
-      if (!result.cvData) {
-        alert("Es konnten keine CV-Daten erkannt werden.");
+      if (!isRecord(result.cvData)) {
+        alert("Es konnten keine gültigen CV-Daten erkannt werden.");
         return;
       }
 
-      setImportPreview(result.cvData);
+      setImportPreview(result.cvData as ImportPreview);
       setTab("split");
 
       alert("CV wurde analysiert. Bitte prüfen Sie die erkannten Daten.");
@@ -899,14 +928,14 @@ export default function CVGeneratorPage() {
     const importedAchievements = (
       importPreview.achievements || []
     ).filter(
-      (item: any) =>
+      (item) =>
         item?.metric?.trim() || item?.text?.trim()
     );
 
     const importedStrengths = (
       importPreview.strengths || []
     ).filter(
-      (item: any) =>
+      (item) =>
         item?.label?.trim() || item?.description?.trim()
     );
 
@@ -1019,6 +1048,13 @@ export default function CVGeneratorPage() {
       "Die erkannten CV-Daten wurden übernommen. Bitte alle Inhalte und Zeiträume sorgfältig prüfen."
     );
   };
+
+  const importedWork = importPreview?.workExperience ?? [];
+  const importedEducation = importPreview?.education ?? [];
+  const importedLanguages = importPreview?.languages ?? [];
+  const importedItSkills = importPreview?.itSkills ?? [];
+  const importedProjects = importPreview?.projects ?? [];
+  const importedCertificates = importPreview?.certificates ?? [];
 
   return (
     <div className="cvgen-page">
@@ -1380,14 +1416,14 @@ export default function CVGeneratorPage() {
               >
                 <span>🟡 Berufserfahrung</span>
                 <span>
-                  {importPreview.workExperience?.length || 0} Stellen erkannt{" "}
+                  {importedWork.length} Stellen erkannt{" "}
                   {showImportedWork ? "▲" : "▼"}
                 </span>
               </button>
 
-              {showImportedWork && importPreview.workExperience?.length > 0 && (
+              {showImportedWork && importedWork.length > 0 && (
                 <div className="cvgen-import-work-list">
-                  {importPreview.workExperience.map((job: any, index: number) => (
+                  {importedWork.map((job, index) => (
                     <div
                       key={job.id || index}
                       className="cvgen-import-work-item"
@@ -1418,16 +1454,16 @@ export default function CVGeneratorPage() {
                 <span>🟡 Ausbildung</span>
 
                 <span>
-                  {importPreview.education?.length || 0} Einträge erkannt{" "}
+                  {importedEducation.length} Einträge erkannt{" "}
                   {showImportedEducation ? "▲" : "▼"}
                 </span>
               </button>
 
               {showImportedEducation &&
-                importPreview.education?.length > 0 && (
+                importedEducation.length > 0 && (
                   <div className="cvgen-import-work-list">
-                    {importPreview.education.map(
-                      (edu: any, index: number) => (
+                    {importedEducation.map(
+                      (edu, index) => (
                         <div
                           key={edu.id || index}
                           className="cvgen-import-work-item"
@@ -1463,16 +1499,16 @@ export default function CVGeneratorPage() {
                 <span>🟡 Sprachen</span>
 
                 <span>
-                  {importPreview.languages?.length || 0} erkannt{" "}
+                  {importedLanguages.length} erkannt{" "}
                   {showImportedLanguages ? "▲" : "▼"}
                 </span>
               </button>
 
               {showImportedLanguages &&
-                importPreview.languages?.length > 0 && (
+                importedLanguages.length > 0 && (
                   <div className="cvgen-import-work-list">
-                    {importPreview.languages.map(
-                      (language: any, index: number) => (
+                    {importedLanguages.map(
+                      (language, index) => (
                         <div
                           key={language.id || index}
                           className="cvgen-import-work-item"
@@ -1500,16 +1536,16 @@ export default function CVGeneratorPage() {
                 <span>🟡 IT-Kenntnisse</span>
 
                 <span>
-                  {importPreview.itSkills?.length || 0} erkannt{" "}
+                  {importedItSkills.length} erkannt{" "}
                   {showImportedITSkills ? "▲" : "▼"}
                 </span>
               </button>
 
               {showImportedITSkills &&
-                importPreview.itSkills?.length > 0 && (
+                importedItSkills.length > 0 && (
                   <div className="cvgen-import-work-list">
-                    {importPreview.itSkills.map(
-                      (skill: any, index: number) => (
+                    {importedItSkills.map(
+                      (skill, index) => (
                         <div
                           key={skill.id || index}
                           className="cvgen-import-work-item"
@@ -1525,7 +1561,7 @@ export default function CVGeneratorPage() {
                   </div>
                 )}
 
-              {importPreview.projects?.length > 0 && (
+              {importedProjects.length > 0 && (
                 <>
                   <button
                     type="button"
@@ -1537,15 +1573,15 @@ export default function CVGeneratorPage() {
                     <span>🟡 Projekte</span>
 
                     <span>
-                      {importPreview.projects.length} erkannt{" "}
+                      {importedProjects.length} erkannt{" "}
                       {showImportedProjects ? "▲" : "▼"}
                     </span>
                   </button>
 
                   {showImportedProjects && (
                     <div className="cvgen-import-work-list">
-                      {importPreview.projects.map(
-                        (project: any, index: number) => (
+                      {importedProjects.map(
+                        (project, index) => (
                           <div
                             key={project.id || index}
                             className="cvgen-import-work-item"
@@ -1571,23 +1607,23 @@ export default function CVGeneratorPage() {
                 }
               >
                 <span>
-                  {importPreview.certificates?.length > 0
+                  {importedCertificates.length > 0
                     ? "🟡"
                     : "⚪"}{" "}
                   Zertifikate
                 </span>
 
                 <span>
-                  {importPreview.certificates?.length || 0} erkannt{" "}
+                  {importedCertificates.length} erkannt{" "}
                   {showImportedCertificates ? "▲" : "▼"}
                 </span>
               </button>
 
               {showImportedCertificates &&
-                importPreview.certificates?.length > 0 && (
+                importedCertificates.length > 0 && (
                   <div className="cvgen-import-work-list">
-                    {importPreview.certificates.map(
-                      (certificate: any, index: number) => (
+                    {importedCertificates.map(
+                      (certificate, index) => (
                         <div
                           key={certificate.id || index}
                           className="cvgen-import-work-item"

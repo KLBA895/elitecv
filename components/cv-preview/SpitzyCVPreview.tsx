@@ -109,41 +109,6 @@ export function ProfessionalCVPreview({
     certificates,
   } = data;
 
-  const getJobWeight = (job: CVData["workExperience"][0]) => {
-    const responsibilities = (job.responsibilities ?? []).filter(
-      (item) => typeof item === "string" && item.trim().length > 0
-    );
-
-    const achievements = (job.achievements ?? []).filter(
-      (item) => typeof item === "string" && item.trim().length > 0
-    );
-
-    return (
-      2 +
-      responsibilities.length +
-      achievements.length * 1.25
-    );
-  };
-
-  const profileWeight =
-    [profile.rawText, profile.why, profile.how, profile.what]
-      .filter(Boolean)
-      .join(" ").length / 180;
-
-  const uspWeight = usps.length * 1.5;
-
-  const firstJobWeight =
-    workExperience[0] ? getJobWeight(workExperience[0]) : 0;
-
-  const secondJobWeight =
-    workExperience[1] ? getJobWeight(workExperience[1]) : 0;
-
-  const automaticFirstPageCount =
-    workExperience.length >= 2 &&
-      profileWeight + uspWeight + firstJobWeight + secondJobWeight <= 14
-      ? 2
-      : 1;
-
   const defaultFirstPageExperienceCount =
     data.layout === "executive" ? 2 : 3;
 

@@ -10,15 +10,17 @@ import {
 } from "@/lib/access-codes";
 import { sendOrderConfirmationEmails } from "@/lib/order-emails";
 
-const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-if (!webhookSecret) {
-  throw new Error("STRIPE_WEBHOOK_SECRET fehlt.");
-}
-
-const stripeWebhookSecret: string = webhookSecret;
 
 export async function POST(req: NextRequest) {
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (!webhookSecret) {
+    return NextResponse.json(
+      { error: "Webhook-Konfiguration fehlt." },
+      { status: 503 }
+    );
+  }
   // Never let preview deployments reach the existing fulfillment system,
   // even if live webhook credentials were accidentally configured there.
   if (isPreviewDeployment()) {
@@ -49,18 +51,18 @@ export async function POST(req: NextRequest) {
     event = stripe.webhooks.constructEvent(
       body,
       signature,
-      stripeWebhookSecret
+      webhookSecret
     );
 
   } catch (error) {
     console.error(
-      "Webhook-Signatur ungültig:",
+      "Webhook-Signatur ungÃ¼ltig:",
       error
     );
 
     return NextResponse.json(
       {
-        error: "Ungültige Webhook-Signatur.",
+        error: "UngÃ¼ltige Webhook-Signatur.",
       },
       {
         status: 400,
@@ -132,7 +134,7 @@ export async function POST(req: NextRequest) {
     if (claimError) {
       if (claimError.code === "23505") {
         console.log(
-          "ℹ️ Stripe-Session wurde bereits verarbeitet:",
+          "â„¹ï¸ Stripe-Session wurde bereits verarbeitet:",
           session.id
         );
 
@@ -147,7 +149,7 @@ export async function POST(req: NextRequest) {
     claimedSessionId = session.id;
 
     /*
-     * Zuerst prüfen, ob die Bestellung bereits
+     * Zuerst prÃ¼fen, ob die Bestellung bereits
      * gespeichert wurde.
      *
      * Falls die Bestellung besteht, die E-Mail aber
@@ -186,7 +188,7 @@ export async function POST(req: NextRequest) {
         existingOrder.confirmation_email_sent
       ) {
         console.log(
-          "ℹ️ Bestellung bereits vollständig verarbeitet:",
+          "â„¹ï¸ Bestellung bereits vollstÃ¤ndig verarbeitet:",
           session.id
         );
 
@@ -236,7 +238,9 @@ export async function POST(req: NextRequest) {
           addons: Array.isArray(
             existingOrder.addons
           )
-            ? existingOrder.addons
+            ? existingOrder.addons.filter(
+                (addon): addon is string => typeof addon === "string"
+              )
             : [],
           totalAmount: Number(
             existingOrder.total_amount ?? 0
@@ -261,12 +265,12 @@ export async function POST(req: NextRequest) {
         }
 
         console.log(
-          "✅ Bestell-E-Mails nach erneutem Versuch versendet:",
+          "âœ… Bestell-E-Mails nach erneutem Versuch versendet:",
           session.id
         );
       } catch (mailError) {
         console.error(
-          "⚠️ Erneuter E-Mail-Versand fehlgeschlagen. Bestellung und Zugangscode bleiben gültig:",
+          "âš ï¸ Erneuter E-Mail-Versand fehlgeschlagen. Bestellung und Zugangscode bleiben gÃ¼ltig:",
           mailError
         );
       }
@@ -338,7 +342,7 @@ export async function POST(req: NextRequest) {
     let expiresAt: string | null = null;
 
     /*
-     * Nur für Generator-Pakete wird automatisch
+     * Nur fÃ¼r Generator-Pakete wird automatisch
      * ein Zugangscode erzeugt.
      */
     if (isGeneratorPackage) {
@@ -347,7 +351,7 @@ export async function POST(req: NextRequest) {
 
       if (!normalizedEmail) {
         throw new Error(
-          "Für die Zugangscode-Erstellung fehlt eine gültige Kunden-E-Mail."
+          "FÃ¼r die Zugangscode-Erstellung fehlt eine gÃ¼ltige Kunden-E-Mail."
         );
       }
 
@@ -401,7 +405,7 @@ export async function POST(req: NextRequest) {
       }
 
       console.log(
-        "✅ Zugangscode erstellt:",
+        "âœ… Zugangscode erstellt:",
         normalizedEmail
       );
     }
@@ -409,8 +413,8 @@ export async function POST(req: NextRequest) {
     /*
      * Bestellung zuerst speichern.
      *
-     * confirmation_email_sent bleibt zunächst false.
-     * Falls der E-Mail-Versand fehlschlägt, kann Stripe
+     * confirmation_email_sent bleibt zunÃ¤chst false.
+     * Falls der E-Mail-Versand fehlschlÃ¤gt, kann Stripe
      * den Webhook erneut senden und der Versand wird
      * erneut versucht.
      */
@@ -446,13 +450,13 @@ export async function POST(req: NextRequest) {
     }
 
     console.log(
-      "✅ Bestellung gespeichert:",
+      "âœ… Bestellung gespeichert:",
       session.id
     );
 
     /*
-     * Kundenbestätigung und interne
-     * Bestellbestätigung versenden.
+     * KundenbestÃ¤tigung und interne
+     * BestellbestÃ¤tigung versenden.
      */
     try {
       await sendOrderConfirmationEmails({
@@ -481,12 +485,12 @@ export async function POST(req: NextRequest) {
       }
 
       console.log(
-        "✅ Bestell-E-Mails versendet:",
+        "âœ… Bestell-E-Mails versendet:",
         session.id
       );
     } catch (mailError) {
       console.error(
-        "⚠️ E-Mail-Versand fehlgeschlagen, Bestellung und Zugangscode bleiben gültig:",
+        "âš ï¸ E-Mail-Versand fehlgeschlagen, Bestellung und Zugangscode bleiben gÃ¼ltig:",
         mailError
       );
     }

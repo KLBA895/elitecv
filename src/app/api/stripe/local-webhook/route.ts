@@ -141,23 +141,30 @@ export async function POST(request: Request) {
       }
     );
 
+    const rpcResult =
+      data && typeof data === "object" && !Array.isArray(data)
+        ? data as Record<string, unknown>
+        : null;
+
     if (
       error ||
-      data?.success !== true ||
-      data?.paymentStatus !== "paid"
+      !rpcResult ||
+      rpcResult.success !== true ||
+      rpcResult.paymentStatus !== "paid" ||
+      typeof rpcResult.reused !== "boolean"
     ) {
       throw new Error("Payment confirmation failed");
     }
 
     console.info("[EliteCV local webhook]", {
       orderId,
-      reused: data.reused
+      reused: rpcResult.reused
     });
 
     return reply({
       received: true,
       confirmed: true,
-      reused: data.reused
+      reused: rpcResult.reused
     });
 
   } catch {

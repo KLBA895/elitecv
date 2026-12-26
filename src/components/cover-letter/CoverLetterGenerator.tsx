@@ -25,8 +25,62 @@ type Props = {
   initialLayout?: CoverLetterData["layout"];
 };
 
+type StoredLetterField = {
+  [Key in keyof CoverLetterData]: CoverLetterData[Key] extends string
+    ? (string extends CoverLetterData[Key] ? Key : never)
+    : never;
+}[keyof CoverLetterData];
+
+const STORED_LETTER_FIELDS: StoredLetterField[] = [
+  "firstName",
+  "lastName",
+  "street",
+  "senderZipCode",
+  "senderCity",
+  "senderEmail",
+  "senderPhone",
+  "senderLinkedin",
+  "position",
+  "company",
+  "contactPerson",
+  "companyStreet",
+  "companyZipCode",
+  "companyCity",
+  "location",
+  "date",
+  "photo",
+  "jobAd",
+  "why",
+  "howExperience",
+  "howAchievements",
+  "howSkills",
+  "whatValue",
+  "whatClosing",
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function overlayStoredLetter(
+  current: CoverLetterData,
+  stored: Record<string, unknown>
+): CoverLetterData {
+  const next: CoverLetterData = { ...current };
+
+  for (const field of STORED_LETTER_FIELDS) {
+    const value = stored[field];
+    if (typeof value === "string") next[field] = value;
+  }
+
+  if (stored.language === "de" || stored.language === "en") {
+    next.language = stored.language;
+  }
+
+  return next;
+}
+
 export function CoverLetterGenerator({
-  letterPreviewRef,
   initialThemeColor = "gray",
   initialLayout = "professional",
 }: Props) {
@@ -37,36 +91,44 @@ export function CoverLetterGenerator({
   }));
   const [storageLoaded, setStorageLoaded] = useState(false);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("elitecv-current");
-
-    if (saved) {
-      try {
-        const parsedData = JSON.parse(saved) as CoverLetterData;
-
-        setData({
-          ...parsedData,
-          themeColor: initialThemeColor,
-          layout: initialLayout,
-        });
-      } catch (error) {
-        console.error(
-          "Gespeichertes Motivationsschreiben konnte nicht geladen werden:",
-          error
-        );
-      }
-    }
-
-    setStorageLoaded(true);
-  }, []);
-
-  useEffect(() => {
+  if (data.themeColor !== initialThemeColor || data.layout !== initialLayout) {
     setData((current) => ({
       ...current,
       themeColor: initialThemeColor,
       layout: initialLayout,
     }));
-  }, [initialThemeColor, initialLayout]);
+  }
+
+  useEffect(() => {
+    let active = true;
+
+    queueMicrotask(() => {
+      if (!active) return;
+
+      const saved = localStorage.getItem("elitecv-current");
+
+      if (saved) {
+        try {
+          const parsed: unknown = JSON.parse(saved);
+
+          if (isRecord(parsed)) {
+            setData((current) => overlayStoredLetter(current, parsed));
+          }
+        } catch (error) {
+          console.error(
+            "Gespeichertes Motivationsschreiben konnte nicht geladen werden:",
+            error
+          );
+        }
+      }
+
+      setStorageLoaded(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!storageLoaded) {
@@ -136,7 +198,7 @@ export function CoverLetterGenerator({
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      alert("Bitte ein JPG- oder PNG-Bild auswählen.");
+      alert("Bitte ein JPG- oder PNG-Bild auswÃ¤hlen.");
       return;
     }
 
@@ -158,7 +220,7 @@ export function CoverLetterGenerator({
   const [isGeneratingLetter, setIsGeneratingLetter] = useState(false);
   const [letterGeneratedMessage, setLetterGeneratedMessage] = useState(false);
 
-  // ─── Motivationsschreiben DE ↔ EN übersetzen ─────────────────────
+  // â”€â”€â”€ Motivationsschreiben DE â†” EN Ã¼bersetzen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [isTranslatingLetter, setIsTranslatingLetter] = useState(false);
   const [letterTranslationMessage, setLetterTranslationMessage] = useState(false);
 
@@ -198,8 +260,8 @@ export function CoverLetterGenerator({
       if (!response.ok) {
         alert(
           targetLanguage === "en"
-            ? "Das Motivationsschreiben konnte nicht ins Englische übersetzt werden."
-            : "Das Motivationsschreiben konnte nicht ins Deutsche übersetzt werden."
+            ? "Das Motivationsschreiben konnte nicht ins Englische Ã¼bersetzt werden."
+            : "Das Motivationsschreiben konnte nicht ins Deutsche Ã¼bersetzt werden."
         );
         return;
       }
@@ -223,12 +285,12 @@ export function CoverLetterGenerator({
         setLetterTranslationMessage(false);
       }, 2500);
     } catch (error) {
-      console.error("Fehler bei der Übersetzung des Motivationsschreibens:", error);
+      console.error("Fehler bei der Ãœbersetzung des Motivationsschreibens:", error);
 
       alert(
         targetLanguage === "en"
-          ? "Das Motivationsschreiben konnte nicht ins Englische übersetzt werden."
-          : "Das Motivationsschreiben konnte nicht ins Deutsche übersetzt werden."
+          ? "Das Motivationsschreiben konnte nicht ins Englische Ã¼bersetzt werden."
+          : "Das Motivationsschreiben konnte nicht ins Deutsche Ã¼bersetzt werden."
       );
     } finally {
       setIsTranslatingLetter(false);
@@ -290,7 +352,7 @@ export function CoverLetterGenerator({
       alert(
         "Bitte geben Sie zuerst einen Text ein oder erstellen Sie das Anschreiben automatisch."
       );
-      throw new Error("Das ausgewählte Textfeld ist leer.");
+      throw new Error("Das ausgewÃ¤hlte Textfeld ist leer.");
     }
 
     try {
@@ -314,16 +376,16 @@ export function CoverLetterGenerator({
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error("KI-Überarbeitung fehlgeschlagen:", errorText);
+        console.error("KI-Ãœberarbeitung fehlgeschlagen:", errorText);
 
-        alert("KI-Überarbeitung fehlgeschlagen.");
-        throw new Error("KI-Überarbeitung fehlgeschlagen.");
+        alert("KI-Ãœberarbeitung fehlgeschlagen.");
+        throw new Error("KI-Ãœberarbeitung fehlgeschlagen.");
       }
 
       const result = await response.json();
 
       if (!result.text) {
-        alert("Die KI hat keinen überarbeiteten Text zurückgegeben.");
+        alert("Die KI hat keinen Ã¼berarbeiteten Text zurÃ¼ckgegeben.");
         throw new Error("Keine KI-Antwort erhalten.");
       }
 
@@ -349,7 +411,7 @@ export function CoverLetterGenerator({
 
         <p className="mt-3 max-w-3xl text-sm leading-6 text-[#0A1F44]/70">
           Erstellen Sie ein professionelles Motivationsschreiben mit klarer
-          WHY-HOW-WHAT-Struktur, ATS-Logik und überzeugender Positionierung.
+          WHY-HOW-WHAT-Struktur, ATS-Logik und Ã¼berzeugender Positionierung.
         </p>
 
         <button
@@ -359,10 +421,10 @@ export function CoverLetterGenerator({
           className="mt-6 rounded-xl bg-[#0A1F44] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#12305f] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isGeneratingLetter
-            ? "⏳ Anschreiben wird erstellt..."
+            ? "â³ Anschreiben wird erstellt..."
             : letterGeneratedMessage
-              ? "✅ Anschreiben erstellt"
-              : "✨ Anschreiben automatisch erstellen"}
+              ? "âœ… Anschreiben erstellt"
+              : "âœ¨ Anschreiben automatisch erstellen"}
         </button>
         {/* SPRACHE MOTIVATIONSSCHREIBEN */}
         <div className="mt-6 rounded-2xl border border-[#0A1F44]/10 bg-white p-5 shadow-sm">
@@ -373,7 +435,7 @@ export function CoverLetterGenerator({
               </h2>
 
               <p className="mt-1 text-sm text-[#0A1F44]/60">
-                Bestehendes Motivationsschreiben mit KI übersetzen.
+                Bestehendes Motivationsschreiben mit KI Ã¼bersetzen.
               </p>
             </div>
 
@@ -387,7 +449,7 @@ export function CoverLetterGenerator({
                   : "text-[#0A1F44]/65 hover:bg-white"
                   } disabled:cursor-not-allowed disabled:opacity-60`}
               >
-                🇩🇪 DE
+                ðŸ‡©ðŸ‡ª DE
               </button>
 
               <button
@@ -399,20 +461,20 @@ export function CoverLetterGenerator({
                   : "text-[#0A1F44]/65 hover:bg-white"
                   } disabled:cursor-not-allowed disabled:opacity-60`}
               >
-                🇬🇧 EN
+                ðŸ‡¬ðŸ‡§ EN
               </button>
             </div>
           </div>
 
           {isTranslatingLetter && (
             <div className="mt-4 rounded-xl bg-[#C9A95A]/10 px-4 py-3 text-sm font-semibold text-[#8A6A22]">
-              ⏳ Motivationsschreiben wird übersetzt...
+              â³ Motivationsschreiben wird Ã¼bersetzt...
             </div>
           )}
 
           {!isTranslatingLetter && letterTranslationMessage && (
             <div className="mt-4 rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-700">
-              ✓ Motivationsschreiben wurde übersetzt.
+              âœ“ Motivationsschreiben wurde Ã¼bersetzt.
             </div>
           )}
         </div>
@@ -460,7 +522,7 @@ export function CoverLetterGenerator({
 
       <section className="rounded-2xl border border-[#0A1F44]/10 bg-white p-6 shadow-sm">
         <h2 className="text-2xl font-semibold text-[#0A1F44]">
-          Persönliche Angaben
+          PersÃ¶nliche Angaben
         </h2>
 
         <p className="mt-2 text-sm text-[#0A1F44]/65">
@@ -498,7 +560,7 @@ export function CoverLetterGenerator({
 
                 <div className="mt-4 flex flex-wrap gap-3">
                   <label className="cursor-pointer rounded-xl bg-[#0A1F44] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#12305f]">
-                    {data.photo ? "Foto ändern" : "Foto auswählen"}
+                    {data.photo ? "Foto Ã¤ndern" : "Foto auswÃ¤hlen"}
 
                     <input
                       type="file"

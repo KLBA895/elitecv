@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  mailFrom,
-  mailTransporter,
-} from "@/lib/mailer";
+import { sendMail } from "@/lib/mailer";
 
 export async function POST(request: Request) {
   try {
@@ -22,7 +19,7 @@ export async function POST(request: Request) {
 
     const addonsText = String(
       formData.get("addonsText") ||
-      "Keine Zusatzleistungen ausgewählt"
+      "Keine Zusatzleistungen ausgewÃ¤hlt"
     );
 
     const totalText = String(
@@ -75,7 +72,7 @@ export async function POST(request: Request) {
           {
             ok: false,
             error:
-              "Ungültiger Dateityp. Nur PDF, DOC und DOCX erlaubt.",
+              "UngÃ¼ltiger Dateityp. Nur PDF, DOC und DOCX erlaubt.",
           },
           { status: 400 }
         );
@@ -94,8 +91,7 @@ export async function POST(request: Request) {
       }))
     );
 
-    await mailTransporter.sendMail({
-      from: mailFrom,
+    await sendMail({
       to: process.env.CONTACT_TO,
       replyTo: email || undefined,
       subject: `Neue EliteCV Anfrage: ${type}`,

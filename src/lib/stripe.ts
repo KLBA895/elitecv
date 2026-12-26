@@ -1,11 +1,26 @@
 import Stripe from "stripe";
 
-const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+let stripeInstance: Stripe | null = null;
 
-if (!stripeSecretKey) {
-  throw new Error(
-    "STRIPE_SECRET_KEY fehlt. Bitte in der Datei .env.local ergänzen."
-  );
+export function getStripe(): Stripe {
+  if (stripeInstance) return stripeInstance;
+
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+
+  if (!stripeSecretKey) {
+    throw new Error("STRIPE_SECRET_KEY fehlt.");
+  }
+
+  stripeInstance = new Stripe(stripeSecretKey);
+  return stripeInstance;
 }
+export const stripe = new Proxy({} as Stripe, {
+  get(_target, property) {
+    const client = getStripe();
+    const value = Reflect.get(client, property, client);
 
-export const stripe = new Stripe(stripeSecretKey);
+    return typeof value === "function"
+      ? value.bind(client)
+      : value;
+  },
+});

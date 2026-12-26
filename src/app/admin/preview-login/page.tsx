@@ -30,7 +30,7 @@ export default async function PreviewLoginPage({ searchParams }: {
           <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
             <h2 className="font-semibold">Testlogin noch nicht eingerichtet</h2>
             <p className="mt-2">Im Projektterminal ausführen:</p>
-            <code className="mt-2 block break-all rounded bg-white p-2 text-xs">node ./src/scripts/setup-admin-preview.cjs</code>
+            <code className="mt-2 block break-all rounded bg-white p-2 text-xs">node ./src/scripts/setup-admin-preview.mjs</code>
             <p className="mt-2">Danach den lokalen Entwicklungsserver neu starten. Passwort niemals weitergeben.</p>
           </div>
         ) : (

@@ -1,5 +1,10 @@
 import type { Market } from "./markets";
+import type { Json } from "./supabase/database.types";
 import { quoteOrderSelection } from "./order-request";
+import {
+  generateOrderAccessToken,
+  hashOrderAccessToken,
+} from "./customer-access/order-token";
 
 export interface CustomerInput {
   firstName: string;
@@ -12,6 +17,7 @@ export interface CreatedOrder {
   orderNumber: number;
   totalCents: number;
   reused: boolean;
+  accessToken: string;
 }
 
 function normalizeCustomer(value: unknown): CustomerInput {
@@ -21,9 +27,11 @@ function normalizeCustomer(value: unknown): CustomerInput {
 
   const input = value as Record<string, unknown>;
 
-  if (Object.keys(input).some(
-    key => !["firstName", "lastName", "email"].includes(key)
-  )) {
+  if (
+    Object.keys(input).some(
+      key => !["firstName", "lastName", "email"].includes(key)
+    )
+  ) {
     throw new Error("Invalid customer fields.");
   }
 
@@ -84,28 +92,28 @@ export async function createServiceOrder(
     throw new Error("Invalid quantity.");
   }
 
+  // Plaintext token exists only in server memory and response.
+  const accessToken = generateOrderAccessToken();
+  const accessTokenHash = hashOrderAccessToken(accessToken);
+
   const { supabaseAdmin } = await import("./supabase/admin");
 
   const { data, error } = await supabaseAdmin.rpc(
-    "create_service_order",
+    "create_service_order_with_access",
     {
       p_idempotency_key: idempotencyKey,
-      p_customer: customer,
-      p_quote: quote,
+      p_customer: JSON.parse(JSON.stringify(customer)) as Json,
+      p_quote: JSON.parse(JSON.stringify(quote)) as Json,
+      p_access_token_hash: accessTokenHash,
     }
   );
 
   if (error) {
-    if (
-      process.env.NODE_ENV === "development" &&
-      process.env.NEXT_PUBLIC_SUPABASE_URL ===
-        "http://127.0.0.1:54321"
-    ) {
-      console.error("[EliteCV local RPC]", {
-        code: error.code,
-        message: error.message,
-      });
-    }
+    console.error("[EliteCV order RPC]", {
+      code: error.code,
+      message: error.message,
+    });
+
     if (error.message === "Idempotency key conflict") {
       throw new Error("Idempotency key conflict");
     }
@@ -113,20 +121,32 @@ export async function createServiceOrder(
     throw new Error("Order creation failed.");
   }
 
+  const result =
+    data !== null && typeof data === "object" && !Array.isArray(data)
+      ? data as Record<string, unknown>
+      : null;
+
+  const orderId = result?.orderId;
+  const orderNumber = result?.orderNumber;
+  const totalCents = result?.totalCents;
+  const reused = result?.reused;
+
   if (
-    !data ||
-    typeof data.orderId !== "string" ||
-    !Number.isSafeInteger(data.orderNumber) ||
-    data.totalCents !== quote.totalCents ||
-    typeof data.reused !== "boolean"
+    typeof orderId !== "string" ||
+    typeof orderNumber !== "number" ||
+    !Number.isSafeInteger(orderNumber) ||
+    typeof totalCents !== "number" ||
+    totalCents !== quote.totalCents ||
+    typeof reused !== "boolean"
   ) {
     throw new Error("Invalid database response.");
   }
 
   return {
-    orderId: data.orderId,
-    orderNumber: data.orderNumber,
-    totalCents: data.totalCents,
-    reused: data.reused,
+    orderId,
+    orderNumber,
+    totalCents,
+    reused,
+    accessToken,
   };
 }

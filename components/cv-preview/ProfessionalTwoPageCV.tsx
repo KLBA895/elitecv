@@ -9,7 +9,6 @@ import {
   GraduationCap,
   Award,
   Languages,
-  Briefcase,
   Phone,
   Mail,
   MapPin,
@@ -25,57 +24,6 @@ interface ProfessionalTwoPageCVProps {
   data: CVData;
   language?: "de" | "en";
 }
-const DUPLICATE_STOP_WORDS = new Set([
-  "the",
-  "and",
-  "for",
-  "with",
-  "from",
-  "into",
-  "across",
-  "through",
-  "that",
-  "this",
-  "their",
-  "business",
-  "project",
-  "system",
-]);
-
-function normalizeWords(text: string): string[] {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter(
-      (word) =>
-        word.length >= 4 &&
-        !DUPLICATE_STOP_WORDS.has(word)
-    );
-}
-
-function isNearDuplicate(first: string, second: string): boolean {
-  const firstWords = new Set(normalizeWords(first));
-  const secondWords = new Set(normalizeWords(second));
-
-  if (firstWords.size === 0 || secondWords.size === 0) {
-    return false;
-  }
-
-  const sharedWords = [...firstWords].filter((word) =>
-    secondWords.has(word)
-  ).length;
-
-  const smallerSetSize = Math.min(
-    firstWords.size,
-    secondWords.size
-  );
-
-  return sharedWords / smallerSetSize >= 0.65;
-}
-
 function compactCertificateTitle(title: string): string {
   const replacements: Array<[RegExp, string]> = [
     [
@@ -810,10 +758,6 @@ function JobEntry({
   const visibleResponsibilities = job.responsibilities
     .filter((item) => item?.trim())
     .slice(0, maxResponsibilities);
-
-  const allResponsibilities = job.responsibilities.filter(
-    (item) => item?.trim()
-  );
 
   const visibleAchievements: string[] = [];
 

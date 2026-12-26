@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import OpenAI from "openai";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+
 
 type GenerateProfileBody = {
   language?: "de" | "en";
@@ -80,7 +78,7 @@ export async function POST(request: NextRequest) {
       .map((job) => ({
         role: job.functionTitle?.trim(),
         company: job.company?.trim(),
-        period: [job.from, job.to].filter(Boolean).join(" – "),
+        period: [job.from, job.to].filter(Boolean).join(" â€“ "),
         responsibilities: cleanStrings(job.responsibilities).slice(0, 3),
         achievements: cleanStrings(job.achievements).slice(0, 2),
       }));
@@ -160,26 +158,27 @@ Rules:
 - Use only facts contained in the supplied data.
 - Do not invent metrics, employers, experience durations or qualifications.
 - Do not use first person.
-- Avoid clichés, generic filler and exaggerated claims.
+- Avoid clichÃ©s, generic filler and exaggerated claims.
 - Do not repeat complete work-experience bullet points.
 - Use natural, professional British English.
 `
         : `
-Erstelle einen professionellen Profiltext für einen Lebenslauf auf Deutsch.
+Erstelle einen professionellen Profiltext fÃ¼r einen Lebenslauf auf Deutsch.
 
 Regeln:
-- Gib ausschließlich den fertigen Profilabsatz zurück.
-- Länge: 65 bis 95 Wörter.
-- Beginne mit der Zielposition oder der stärksten beruflichen Positionierung.
-- Hebe Erfahrung, Spezialisierung, Branchen und Mehrwert für Arbeitgeber hervor.
-- Verwende ausschließlich Fakten aus den übermittelten Daten.
+- Gib ausschlieÃŸlich den fertigen Profilabsatz zurÃ¼ck.
+- LÃ¤nge: 65 bis 95 WÃ¶rter.
+- Beginne mit der Zielposition oder der stÃ¤rksten beruflichen Positionierung.
+- Hebe Erfahrung, Spezialisierung, Branchen und Mehrwert fÃ¼r Arbeitgeber hervor.
+- Verwende ausschlieÃŸlich Fakten aus den Ã¼bermittelten Daten.
 - Erfinde keine Kennzahlen, Arbeitgeber, Erfahrungsjahre oder Qualifikationen.
 - Verwende keine Ich-Form.
-- Vermeide Floskeln, leere Aussagen und Übertreibungen.
-- Wiederhole keine vollständigen Stichpunkte aus der Berufserfahrung.
-- Schreibe professionell, präzise und natürlich.
+- Vermeide Floskeln, leere Aussagen und Ãœbertreibungen.
+- Wiederhole keine vollstÃ¤ndigen Stichpunkte aus der Berufserfahrung.
+- Schreibe professionell, prÃ¤zise und natÃ¼rlich.
 `;
 
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     const response = await openai.responses.create({
       model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
       instructions: instructions.trim(),

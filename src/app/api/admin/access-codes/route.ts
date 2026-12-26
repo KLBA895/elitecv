@@ -106,7 +106,9 @@ export async function POST(request: NextRequest) {
         executive_layout_access: executiveLayoutAccess,
         expires_at: expiresAt.toISOString(),
         is_active: true,
-        max_usage_count: maxUsageCount,
+        ...(maxUsageCount !== null
+          ? { max_usage_count: maxUsageCount }
+          : {}),
         notes: body.notes?.trim() || null,
       })
       .select(`

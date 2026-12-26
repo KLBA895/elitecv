@@ -4,7 +4,7 @@ import Link from "next/link";
 import DachHomeOffers from "./DachHomeOffers";
 import { MARKETS, type Market } from "../lib/markets";
 import { getMarketHomeCopy, MARKET_TERMS } from "../lib/market-content";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { FaLinkedin, FaFacebook, FaInstagram } from "react-icons/fa";
 import {
   Mail,
@@ -554,7 +554,6 @@ export default function EliteCVHome({
   const [contactError, setContactError] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
   const [activeHash, setActiveHash] = useState("");
-  const [showImportedWork, setShowImportedWork] = useState(false);
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
@@ -615,11 +614,6 @@ export default function EliteCVHome({
       window.removeEventListener("hashchange", updateHash);
     };
   }, []);
-
-  const metrics = useMemo(
-    () => (lang === "de" ? ["WHY · Positionierung", "HOW · Struktur", "WHAT · Wirkung"] : ["WHY · Positioning", "HOW · Structure", "WHAT · Impact"]),
-    [lang],
-  );
 
   const selectedPlan = pricingPlans.find((plan) => plan.key === activePlan) ?? pricingPlans[1];
   const planPrices: Record<PlanKey, number> = {
@@ -1094,7 +1088,7 @@ export default function EliteCVHome({
             <div className="mt-10 grid gap-6 lg:grid-cols-2">
               <article className="rounded-2xl border border-[#0A1F44]/10 bg-white p-7 shadow-sm">
                 <h3 className="text-xl font-semibold">{t.testimonialsTitle}</h3>
-                <div className="mt-5 space-y-4">{t.testimonials.map((quote) => <blockquote key={quote} className="rounded-xl border border-[#0A1F44]/10 bg-[#FCFCFB] p-4 text-[#0A1F44]/78">"{quote}"</blockquote>)}</div>
+                <div className="mt-5 space-y-4">{t.testimonials.map((quote) => <blockquote key={quote} className="rounded-xl border border-[#0A1F44]/10 bg-[#FCFCFB] p-4 text-[#0A1F44]/78">“{quote}”</blockquote>)}</div>
               </article>
               <article className="rounded-2xl border border-[#0A1F44]/10 bg-white p-7 shadow-sm">
                 <h3 className="text-xl font-semibold">{t.beforeAfterTitle}</h3>

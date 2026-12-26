@@ -1,12 +1,34 @@
 import { NextResponse } from "next/server";
 
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function cvWithoutPhoto(cvData: unknown): Record<string, unknown> | null {
+  if (!isJsonObject(cvData)) return null;
+
+  const personal = cvData.personal;
+  const personalWithoutPhoto = isJsonObject(personal)
+    ? { ...personal, photo: "" }
+    : personal === undefined
+      ? { photo: "" }
+      : null;
+
+  if (!personalWithoutPhoto) return null;
+
+  return {
+    ...cvData,
+    personal: personalWithoutPhoto,
+  };
+}
+
 export async function POST(request: Request) {
   try {
     const {
       cvData,
       targetLanguage,
     }: {
-      cvData: any;
+      cvData: unknown;
       targetLanguage: "de" | "en";
     } = await request.json();
 
@@ -36,13 +58,14 @@ export async function POST(request: Request) {
     const targetLanguageName =
       targetLanguage === "de" ? "German" : "English";
 
-    const cleanCV = {
-      ...cvData,
-      personal: {
-        ...cvData.personal,
-        photo: "",
-      },
-    };
+    const cleanCV = cvWithoutPhoto(cvData);
+
+    if (!cleanCV) {
+      return NextResponse.json(
+        { error: "Invalid cvData" },
+        { status: 400 }
+      );
+    }
 
     console.log(
       "Translation JSON size:",
@@ -134,10 +157,20 @@ Rules:
       );
     }
 
-    let translated: any;
+    let translated: unknown;
 
     try {
-      translated = JSON.parse(content);
+      const parsed: unknown = JSON.parse(content);
+
+      if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        Array.isArray(parsed)
+      ) {
+        throw new Error("Translated CV must be a JSON object.");
+      }
+
+      translated = parsed;
     } catch (parseError) {
       console.error("Invalid translated JSON:", parseError);
 

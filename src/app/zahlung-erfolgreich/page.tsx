@@ -42,6 +42,146 @@ function wait(milliseconds: number) {
   });
 }
 
+type PaymentOrder = {
+  customer_name: string | null;
+  customer_email: string | null;
+  package: string | null;
+  access_code: string | null;
+};
+
+type PaymentPageData =
+  | {
+      kind: "pending";
+      title: string;
+      text: string;
+    }
+  | {
+      kind: "standard";
+      title: string;
+      text: string;
+    }
+  | {
+      kind: "generator";
+      order: PaymentOrder;
+      expiryText: string | null;
+      packageLabel: string;
+    };
+
+async function loadPaymentPageData(
+  sessionId: string
+): Promise<PaymentPageData> {
+  const session =
+    await stripe.checkout.sessions.retrieve(sessionId);
+
+  if (
+    session.payment_status !== "paid" ||
+    session.status !== "complete"
+  ) {
+    return {
+      kind: "pending",
+      title: "Zahlung wird noch verarbeitet",
+      text: "Stripe hat die Zahlung noch nicht vollständig bestätigt. Bitte laden Sie diese Seite in einigen Augenblicken erneut.",
+    };
+  }
+
+  let order: PaymentOrder | null = null;
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { data, error } = await supabaseAdmin
+      .from("orders")
+      .select(`
+        customer_name,
+        customer_email,
+        package,
+        access_code
+      `)
+      .eq("stripe_session_id", sessionId)
+      .order("created_at", {
+        ascending: false,
+      })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      throw error;
+    }
+
+    if (data) {
+      order = data as PaymentOrder;
+      break;
+    }
+
+    await wait(800);
+  }
+
+  if (!order) {
+    return {
+      kind: "pending",
+      title: "Zahlung erfolgreich",
+      text: "Ihre Zahlung wurde bestätigt. Die Bestellung wird gerade verarbeitet. Bitte laden Sie diese Seite in einigen Augenblicken erneut.",
+    };
+  }
+
+  const isGeneratorPackage =
+    order.package === "generatorProfessional" ||
+    order.package === "generatorExecutive";
+
+  if (!isGeneratorPackage) {
+    return {
+      kind: "standard",
+      title: "Zahlung erfolgreich",
+      text: "Vielen Dank für Ihre Bestellung. Ihre Zahlung wurde bestätigt. EliteCV wird Ihren Auftrag nun bearbeiten.",
+    };
+  }
+
+  if (!order.access_code) {
+    return {
+      kind: "pending",
+      title: "Zahlung erfolgreich",
+      text: "Die Zahlung wurde bestätigt. Ihr Zugangscode wird gerade erstellt. Bitte laden Sie diese Seite in einigen Augenblicken erneut.",
+    };
+  }
+
+  const {
+    data: accessData,
+    error: accessError,
+  } = await supabaseAdmin
+    .from("cv_access_codes")
+    .select("expires_at")
+    .eq(
+      "notes",
+      `Automatisch erstellt nach Stripe-Zahlung. Session: ${sessionId}`
+    )
+    .order("created_at", {
+      ascending: false,
+    })
+    .limit(1)
+    .maybeSingle();
+
+  if (accessError) {
+    console.error(
+      "Ablaufdatum konnte nicht geladen werden:",
+      accessError
+    );
+  }
+
+  const expiryText = formatExpiryDate(
+    accessData?.expires_at ?? null
+  );
+
+  const packageLabel =
+    order.package === "generatorExecutive"
+      ? "EliteCV Executive Generator"
+      : "EliteCV Professional Generator";
+
+  return {
+    kind: "generator",
+    order,
+    expiryText,
+    packageLabel,
+  };
+}
+
 export default async function PaymentSuccessPage({
   searchParams,
 }: PaymentSuccessPageProps) {
@@ -57,199 +197,11 @@ export default async function PaymentSuccessPage({
     );
   }
 
+  let pageData: PaymentPageData | null = null;
+  let loadFailed = false;
+
   try {
-    /*
-     * Die Stripe-Session wird serverseitig geprüft.
-     * Der Zugangscode wird nicht allein aufgrund
-     * einer URL-Session-ID ausgegeben.
-     */
-    const session =
-      await stripe.checkout.sessions.retrieve(sessionId);
-
-    if (
-      session.payment_status !== "paid" ||
-      session.status !== "complete"
-    ) {
-      return (
-        <PaymentMessage
-          title="Zahlung wird noch verarbeitet"
-          text="Stripe hat die Zahlung noch nicht vollständig bestätigt. Bitte laden Sie diese Seite in einigen Augenblicken erneut."
-          showReload
-        />
-      );
-    }
-
-    /*
-     * Der Stripe-Webhook kann wenige Augenblicke
-     * benötigen, bis Bestellung und Zugangscode
-     * in Supabase gespeichert sind.
-     */
-    let order: {
-      customer_name: string | null;
-      customer_email: string | null;
-      package: string | null;
-      access_code: string | null;
-    } | null = null;
-
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const { data, error } = await supabaseAdmin
-        .from("orders")
-        .select(`
-          customer_name,
-          customer_email,
-          package,
-          access_code
-        `)
-        .eq("stripe_session_id", sessionId)
-        .order("created_at", {
-          ascending: false,
-        })
-        .limit(1)
-        .maybeSingle();
-
-      if (error) {
-        throw error;
-      }
-
-      if (data) {
-        order = data;
-        break;
-      }
-
-      await wait(800);
-    }
-
-    if (!order) {
-      return (
-        <PaymentMessage
-          title="Zahlung erfolgreich"
-          text="Ihre Zahlung wurde bestätigt. Die Bestellung wird gerade verarbeitet. Bitte laden Sie diese Seite in einigen Augenblicken erneut."
-          showReload
-        />
-      );
-    }
-
-    const isGeneratorPackage =
-      order.package === "generatorProfessional" ||
-      order.package === "generatorExecutive";
-
-    if (!isGeneratorPackage) {
-      return (
-        <PaymentMessage
-          title="Zahlung erfolgreich"
-          text="Vielen Dank für Ihre Bestellung. Ihre Zahlung wurde bestätigt. EliteCV wird Ihren Auftrag nun bearbeiten."
-        />
-      );
-    }
-
-    if (!order.access_code) {
-      return (
-        <PaymentMessage
-          title="Zahlung erfolgreich"
-          text="Die Zahlung wurde bestätigt. Ihr Zugangscode wird gerade erstellt. Bitte laden Sie diese Seite in einigen Augenblicken erneut."
-          showReload
-        />
-      );
-    }
-
-    const {
-      data: accessData,
-      error: accessError,
-    } = await supabaseAdmin
-      .from("cv_access_codes")
-      .select("expires_at")
-      .eq(
-        "notes",
-        `Automatisch erstellt nach Stripe-Zahlung. Session: ${sessionId}`
-      )
-      .order("created_at", {
-        ascending: false,
-      })
-      .limit(1)
-      .maybeSingle();
-
-    if (accessError) {
-      console.error(
-        "Ablaufdatum konnte nicht geladen werden:",
-        accessError
-      );
-    }
-
-    const expiryText = formatExpiryDate(
-      accessData?.expires_at ?? null
-    );
-
-    const packageLabel =
-      order.package === "generatorExecutive"
-        ? "EliteCV Executive Generator"
-        : "EliteCV Professional Generator";
-
-    return (
-      <main className="flex min-h-screen items-center bg-[#F7F8FA] px-6 py-16">
-        <div className="mx-auto w-full max-w-2xl rounded-3xl border border-emerald-600/20 bg-white p-8 shadow-sm sm:p-10">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-3xl font-bold text-emerald-600">
-            ✓
-          </div>
-
-          <p className="mt-6 text-sm font-semibold uppercase tracking-[0.16em] text-[#8A6A22]">
-            EliteCV
-          </p>
-
-          <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-[#0A1F44] sm:text-4xl">
-            Zahlung erfolgreich
-          </h1>
-
-          <p className="mt-4 leading-7 text-[#0A1F44]/70">
-            Vielen Dank
-            {order.customer_name
-              ? `, ${order.customer_name}`
-              : ""}
-            . Ihre Zahlung für den {packageLabel} wurde
-            erfolgreich bestätigt.
-          </p>
-
-          <div className="mt-7 rounded-2xl border border-[#C9A95A]/40 bg-[#FFFDF7] p-6">
-            <p className="text-sm font-semibold uppercase tracking-[0.12em] text-[#8A6A22]">
-              Ihr persönlicher Zugangscode
-            </p>
-
-            <div className="mt-3 break-all rounded-xl border border-[#0A1F44]/10 bg-white px-5 py-4 text-center font-mono text-xl font-bold tracking-wider text-[#0A1F44]">
-              {order.access_code}
-            </div>
-
-            {expiryText && (
-              <p className="mt-4 text-sm text-[#0A1F44]/70">
-                Gültig bis: <strong>{expiryText}</strong>
-              </p>
-            )}
-
-            <p className="mt-3 text-sm leading-6 text-[#0A1F44]/65">
-              Der Zugangscode ist mit der bei der Bestellung
-              verwendeten E-Mail-Adresse verknüpft. Bitte
-              bewahren Sie ihn sicher auf.
-            </p>
-          </div>
-
-          <Link
-            href="/cv-generator"
-            className="mt-7 inline-flex w-full items-center justify-center rounded-xl bg-[#0A1F44] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#12305F]"
-          >
-            EliteCV Generator öffnen
-          </Link>
-
-          <Link
-            href="/"
-            className="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-[#0A1F44]/15 px-5 py-3 text-sm font-semibold text-[#0A1F44] transition hover:bg-[#F7F8FA]"
-          >
-            Zurück zu EliteCV
-          </Link>
-
-          <p className="mt-6 break-all text-xs text-[#0A1F44]/35">
-            Bestellreferenz: {sessionId}
-          </p>
-        </div>
-      </main>
-    );
+    pageData = await loadPaymentPageData(sessionId);
   } catch (error) {
     const errorMessage =
       error instanceof Error
@@ -261,6 +213,10 @@ export default async function PaymentSuccessPage({
       errorMessage
     );
 
+    loadFailed = true;
+  }
+
+  if (loadFailed || !pageData) {
     return (
       <PaymentMessage
         title="Zahlung wurde übermittelt"
@@ -269,8 +225,95 @@ export default async function PaymentSuccessPage({
       />
     );
   }
-}
 
+  if (pageData.kind === "pending") {
+    return (
+      <PaymentMessage
+        title={pageData.title}
+        text={pageData.text}
+        showReload
+      />
+    );
+  }
+
+  if (pageData.kind === "standard") {
+    return (
+      <PaymentMessage
+        title={pageData.title}
+        text={pageData.text}
+      />
+    );
+  }
+
+  const { order, expiryText, packageLabel } = pageData;
+
+  return (
+    <main className="flex min-h-screen items-center bg-[#F7F8FA] px-6 py-16">
+      <div className="mx-auto w-full max-w-2xl rounded-3xl border border-emerald-600/20 bg-white p-8 shadow-sm sm:p-10">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-3xl font-bold text-emerald-600">
+          ✓
+        </div>
+
+        <p className="mt-6 text-sm font-semibold uppercase tracking-[0.16em] text-[#8A6A22]">
+          EliteCV
+        </p>
+
+        <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-[#0A1F44] sm:text-4xl">
+          Zahlung erfolgreich
+        </h1>
+
+        <p className="mt-4 leading-7 text-[#0A1F44]/70">
+          Vielen Dank
+          {order.customer_name
+            ? `, ${order.customer_name}`
+            : ""}
+          . Ihre Zahlung für den {packageLabel} wurde
+          erfolgreich bestätigt.
+        </p>
+
+        <div className="mt-7 rounded-2xl border border-[#C9A95A]/40 bg-[#FFFDF7] p-6">
+          <p className="text-sm font-semibold uppercase tracking-[0.12em] text-[#8A6A22]">
+            Ihr persönlicher Zugangscode
+          </p>
+
+          <div className="mt-3 break-all rounded-xl border border-[#0A1F44]/10 bg-white px-5 py-4 text-center font-mono text-xl font-bold tracking-wider text-[#0A1F44]">
+            {order.access_code}
+          </div>
+
+          {expiryText && (
+            <p className="mt-4 text-sm text-[#0A1F44]/70">
+              Gültig bis: <strong>{expiryText}</strong>
+            </p>
+          )}
+
+          <p className="mt-3 text-sm leading-6 text-[#0A1F44]/65">
+            Der Zugangscode ist mit der bei der Bestellung
+            verwendeten E-Mail-Adresse verknüpft. Bitte
+            bewahren Sie ihn sicher auf.
+          </p>
+        </div>
+
+        <Link
+          href="/cv-generator"
+          className="mt-7 inline-flex w-full items-center justify-center rounded-xl bg-[#0A1F44] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#12305F]"
+        >
+          EliteCV Generator öffnen
+        </Link>
+
+        <Link
+          href="/"
+          className="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-[#0A1F44]/15 px-5 py-3 text-sm font-semibold text-[#0A1F44] transition hover:bg-[#F7F8FA]"
+        >
+          Zurück zu EliteCV
+        </Link>
+
+        <p className="mt-6 break-all text-xs text-[#0A1F44]/35">
+          Bestellreferenz: {sessionId}
+        </p>
+      </div>
+    </main>
+  );
+}
 function PaymentMessage({
   title,
   text,

@@ -1,9 +1,13 @@
 // Run from the elitecv project root. Creates development-only credentials.
-const fs = require("node:fs");
-const path = require("node:path");
-const { randomBytes, createHash } = require("node:crypto");
+import fs from "node:fs";
+import path from "node:path";
+import { createHash, randomBytes } from "node:crypto";
 
-function fail(message) { console.error(message); process.exit(1); }
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
 try {
   const root = process.cwd();
   if (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).name !== "elitecv") {

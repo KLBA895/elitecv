@@ -1,3 +1,24 @@
+type ParsedWorkExperience = {
+  id: string;
+  from: string;
+  to: string;
+  functionTitle: string;
+  company: string;
+  location: string;
+  responsibilities: string[];
+  achievements: string[];
+};
+
+type ParsedEducation = {
+  id: string;
+  institution: string;
+  location: string;
+  from: string;
+  to: string;
+  degree: string;
+  field: string;
+};
+
 export function parseBasicCVText(text: string) {
   const clean = (value: string) =>
     value.replace(/\s+/g, " ").replace(/[\uFFFD￾]/g, "").trim();
@@ -241,8 +262,8 @@ export function parseBasicCVText(text: string) {
         )
     );
 
-  const workExperience: any[] = [];
-  let currentJob: any | null = null;
+  const workExperience: ParsedWorkExperience[] = [];
+  let currentJob: ParsedWorkExperience | null = null;
 
   const isBulletLine = (line: string) =>
     line.startsWith("•") ||
@@ -370,8 +391,8 @@ export function parseBasicCVText(text: string) {
         )
     );
 
-  const education: any[] = [];
-  let currentEducation: any | null = null;
+  const education: ParsedEducation[] = [];
+  let currentEducation: ParsedEducation | null = null;
 
   const educationDateRegex =
     /(\d{4})\s*[–—-]\s*(\d{4}|heute|today|present|aktuell)/i;

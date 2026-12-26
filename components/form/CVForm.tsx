@@ -1,8 +1,6 @@
 "use client";
 
 import React, {
-  useEffect,
-  useRef,
   useState,
 } from "react";
 import type {
@@ -22,8 +20,6 @@ import {
   cvFormTranslations,
   type UILanguage,
 } from "./cv-form-translations";
-
-const ELITECV_STORAGE_KEY = "elitecv-generator-draft-v1";
 
 interface CVFormProps {
   data: CVData;

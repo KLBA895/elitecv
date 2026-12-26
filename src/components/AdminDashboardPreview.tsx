@@ -52,9 +52,11 @@ export default function AdminDashboardPreview() {
         setStorageError("Lokale Testdaten konnten nicht gelesen werden. Bitte Testdaten zurücksetzen oder Browser-Speicher prüfen.");
       }
     }
-    sync();
-    const requestedOrder = new URLSearchParams(window.location.search).get("order");
-    if (requestedOrder) setSelectedId(requestedOrder);
+    queueMicrotask(() => {
+      sync();
+      const requestedOrder = new URLSearchParams(window.location.search).get("order");
+      if (requestedOrder) setSelectedId(requestedOrder);
+    });
     const onStorage = (event: StorageEvent) => {
       if (event.key === ADMIN_PREVIEW_STORAGE_KEY || event.key === null) sync();
     };

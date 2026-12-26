@@ -7,11 +7,7 @@ import OpenAI from "openai";
 export const runtime = "nodejs";
 PDFParse.setWorker(getPath());
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  maxRetries: 4,
-  timeout: 90_000,
-});
+
 
 const cvImportSchema = {
   type: "object",
@@ -353,13 +349,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: isPdf
-            ? "In dieser PDF-Datei wurde kein auslesbarer Text erkannt. Bitte verwenden Sie eine digital erstellte PDF- oder DOCX-Datei. Eingescannte PDFs werden derzeit nicht unterstützt."
+            ? "In dieser PDF-Datei wurde kein auslesbarer Text erkannt. Bitte verwenden Sie eine digital erstellte PDF- oder DOCX-Datei. Eingescannte PDFs werden derzeit nicht unterstÃ¼tzt."
             : "Im Word-Dokument wurde kein auslesbarer Text erkannt.",
         },
         { status: 422 }
       );
     }
 
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 4, timeout: 90_000 });
     const completion = await openai.chat.completions.create({
       model: "gpt-4.1-mini",
       temperature: 0,
@@ -368,29 +365,29 @@ export async function POST(req: NextRequest) {
         {
           role: "system",
           content: `
-Du extrahierst Daten aus Lebensläufen für den Schweizer CV-Generator EliteCV.
+Du extrahierst Daten aus LebenslÃ¤ufen fÃ¼r den Schweizer CV-Generator EliteCV.
 
 Halte dich strikt an folgende Regeln:
 
-- Verwende ausschließlich Informationen aus dem hochgeladenen Lebenslauf.
+- Verwende ausschlieÃŸlich Informationen aus dem hochgeladenen Lebenslauf.
 - Erfinde niemals Arbeitgeber, Funktionen, Aufgaben, Projekte, Resultate,
-  Zeiträume, Abschlüsse, Weiterbildungen, Zertifikate, Sprachen,
+  ZeitrÃ¤ume, AbschlÃ¼sse, Weiterbildungen, Zertifikate, Sprachen,
   Softwarekenntnisse oder Kennzahlen.
 - Formuliere die Inhalte nicht neu.
-- Übersetze die Inhalte nicht.
+- Ãœbersetze die Inhalte nicht.
 
-- Übernimm alle erkennbaren Berufsstationen.
+- Ãœbernimm alle erkennbaren Berufsstationen.
 - Sortiere Berufsstationen chronologisch absteigend, sofern die Reihenfolge
   eindeutig erkennbar ist.
 - Trenne Aufgaben von konkreten Resultaten oder Key Achievements.
 - Falls kein expliziter targetTitle im Lebenslauf vorhanden ist,
   verwende die aktuellste oder oberste Berufsfunktion aus workExperience
   als targetTitle.
-- Verwende dafür ausschließlich die im Lebenslauf enthaltene
+- Verwende dafÃ¼r ausschlieÃŸlich die im Lebenslauf enthaltene
   Funktionsbezeichnung.
 
 - Trenne formale Ausbildung von Weiterbildungen und Zertifikaten.
-- Übernimm bei Ausbildung, Weiterbildungen und Zertifikaten Monat und Jahr,
+- Ãœbernimm bei Ausbildung, Weiterbildungen und Zertifikaten Monat und Jahr,
   sofern diese im Lebenslauf vorhanden sind.
 - Verwende das Format MM.JJJJ, zum Beispiel "05.2022".
 - Wenn nur ein Jahr vorhanden ist, verwende nur JJJJ, zum Beispiel "2022".
@@ -399,77 +396,77 @@ Halte dich strikt an folgende Regeln:
   - date bei einem Einzeltermin, zum Beispiel "05.2022" oder "2022".
   - from und to bei einem Zeitraum, zum Beispiel "09.2021" und "03.2022".
 - Setze bei education:
-  - from und to möglichst im Format MM.JJJJ.
+  - from und to mÃ¶glichst im Format MM.JJJJ.
   - falls nur Jahreszahlen vorhanden sind, verwende JJJJ.
 
-- Übernimm den Profiltext möglichst vollständig in profile.rawText.
-- Fülle why, how und what nur, wenn diese Inhalte im Lebenslauf ausdrücklich
+- Ãœbernimm den Profiltext mÃ¶glichst vollstÃ¤ndig in profile.rawText.
+- FÃ¼lle why, how und what nur, wenn diese Inhalte im Lebenslauf ausdrÃ¼cklich
   getrennt vorhanden sind. Sonst verwende leere Strings.
 
-- Stärken gehören in strengths.
+- StÃ¤rken gehÃ¶ren in strengths.
 - Falls kein eigener Abschnitt "Erfolge", "Achievements",
   "Key Achievements" oder "Resultate" vorhanden ist,
-  extrahiere die 3 bis 6 stärksten nachweisbaren Resultate
+  extrahiere die 3 bis 6 stÃ¤rksten nachweisbaren Resultate
   aus den Berufserfahrungen und speichere sie in achievements.
-- Verwende ausschließlich konkret belegte Resultate,
+- Verwende ausschlieÃŸlich konkret belegte Resultate,
   zum Beispiel Kostenreduktion, Umsatzsteigerung, Prozessverbesserung,
-  Teamaufbau, erfolgreiche Einführung, Projektabschluss,
-  Compliance-Verbesserung oder messbare Qualitätssteigerung.
+  Teamaufbau, erfolgreiche EinfÃ¼hrung, Projektabschluss,
+  Compliance-Verbesserung oder messbare QualitÃ¤tssteigerung.
 - Erfinde keine Kennzahlen oder Resultate.
 - Wenn keine belastbaren Resultate vorhanden sind,
-  gib achievements als leeres Array zurück.
+  gib achievements als leeres Array zurÃ¼ck.
 
 - Falls kein eigener Projektabschnitt vorhanden ist,
   erkenne klar benannte und abgegrenzte Projekte innerhalb der Berufserfahrung.
 - Ein Projekt darf nur in projects aufgenommen werden,
   wenn mindestens ein konkreter Projektgegenstand erkennbar ist,
-  zum Beispiel eine Systemeinführung, Migration, Transformation,
+  zum Beispiel eine SystemeinfÃ¼hrung, Migration, Transformation,
   ein Rollout, eine Plattformimplementierung oder Prozessdigitalisierung.
-- Übernimm Projektname, Rolle, Beschreibung und Resultate nur,
-  soweit diese ausdrücklich im Lebenslauf enthalten sind.
+- Ãœbernimm Projektname, Rolle, Beschreibung und Resultate nur,
+  soweit diese ausdrÃ¼cklich im Lebenslauf enthalten sind.
 - Erfinde keine Projektnamen und leite keine Projekte
-  aus allgemeinen Tätigkeitsbeschreibungen ab.
+  aus allgemeinen TÃ¤tigkeitsbeschreibungen ab.
 
-- Software, Systeme und Tools gehören in itSkills.
-- Übernimm alle erkennbaren Sprachkenntnisse in languages.
-- Unbekannte Werte müssen leere Strings oder leere Arrays sein.
-- Jeder Eintrag benötigt eine eindeutige ID wie work-1, edu-1,
+- Software, Systeme und Tools gehÃ¶ren in itSkills.
+- Ãœbernimm alle erkennbaren Sprachkenntnisse in languages.
+- Unbekannte Werte mÃ¼ssen leere Strings oder leere Arrays sein.
+- Jeder Eintrag benÃ¶tigt eine eindeutige ID wie work-1, edu-1,
   cert-1, lang-1, skill-1, project-1 oder achievement-1.
 
-  - profile.rawText muss eine prägnante berufliche Zusammenfassung sein.
+  - profile.rawText muss eine prÃ¤gnante berufliche Zusammenfassung sein.
 - profile.rawText darf maximal 450 Zeichen umfassen.
-- Verwende höchstens 4 kurze Sätze.
+- Verwende hÃ¶chstens 4 kurze SÃ¤tze.
 - Nenne Berufsfunktion, zentrale Fachgebiete, Arbeitsweise und Mehrwert.
-- Wiederhole nicht sämtliche Aufgaben, Kompetenzen oder Berufsstationen.
-- Übernimm keine vollständige Aufzählung aus dem Bereich Expertise.
-- Fülle why, how und what nur, wenn diese Abschnitte im Ausgangs-CV
-  ausdrücklich getrennt vorhanden sind. Andernfalls verwende leere Strings.
+- Wiederhole nicht sÃ¤mtliche Aufgaben, Kompetenzen oder Berufsstationen.
+- Ãœbernimm keine vollstÃ¤ndige AufzÃ¤hlung aus dem Bereich Expertise.
+- FÃ¼lle why, how und what nur, wenn diese Abschnitte im Ausgangs-CV
+  ausdrÃ¼cklich getrennt vorhanden sind. Andernfalls verwende leere Strings.
 
   - Wenn im Lebenslauf ein Zeitraum oberhalb einer Gruppe von mehreren
   aufeinanderfolgenden Berufsfunktionen steht und bei den einzelnen
-  Funktionen keine eigenen Zeiträume angegeben sind, gilt dieser
-  gemeinsame Zeitraum für alle Funktionen dieser Gruppe.
-- Übernimm den gemeinsamen Zeitraum in from und to für jede dazugehörige
+  Funktionen keine eigenen ZeitrÃ¤ume angegeben sind, gilt dieser
+  gemeinsame Zeitraum fÃ¼r alle Funktionen dieser Gruppe.
+- Ãœbernimm den gemeinsamen Zeitraum in from und to fÃ¼r jede dazugehÃ¶rige
   Berufsfunktion.
-- Wende diese Regel nur an, wenn die Gruppenzugehörigkeit durch Position,
+- Wende diese Regel nur an, wenn die GruppenzugehÃ¶rigkeit durch Position,
   Reihenfolge oder Formatierung eindeutig erkennbar ist.
-- Erfinde keine Zeiträume.
+- Erfinde keine ZeitrÃ¤ume.
 
-- Setze personal.targetTitle auf die ausdrücklich genannte Zielposition
+- Setze personal.targetTitle auf die ausdrÃ¼cklich genannte Zielposition
   oder ersatzweise auf die aktuellste Berufsfunktion.
 - Setze personal.targetPosition immer auf einen leeren String.
 - Setze personal.targetIndustry immer auf einen leeren String.
-- Übernimm keine Kompetenzlisten, Fachgebiete oder Branchenlisten
+- Ãœbernimm keine Kompetenzlisten, Fachgebiete oder Branchenlisten
   in den Header.
 
   - Inhalte aus Abschnitten wie "Strengths", "Expertise",
-  "Essential Skills", "Stärken"
-  gehören in strengths.
-- Jeder Strength-Eintrag benötigt:
+  "Essential Skills", "StÃ¤rken"
+  gehÃ¶ren in strengths.
+- Jeder Strength-Eintrag benÃ¶tigt:
   - label: kurze Kompetenzbezeichnung
-  - description: dazugehörige Erklärung
-- Verwende ausschließlich Inhalte aus dem Lebenslauf.
-- Erfinde keine persönlichen Kompetenzen.
+  - description: dazugehÃ¶rige ErklÃ¤rung
+- Verwende ausschlieÃŸlich Inhalte aus dem Lebenslauf.
+- Erfinde keine persÃ¶nlichen Kompetenzen.
 
           `.trim(),
         },
@@ -504,12 +501,21 @@ ${cvText}
 
     if (!outputText) {
       return NextResponse.json(
-        { error: "Die KI hat keine CV-Daten zurückgegeben." },
+        { error: "Die KI hat keine CV-Daten zurÃ¼ckgegeben." },
         { status: 502 }
       );
     }
 
-    let cvData: any;
+    type ParsedCVImport = {
+  personal: {
+    targetTitle?: string;
+  };
+  workExperience?: Array<{
+    functionTitle?: string;
+  }>;
+};
+
+let cvData: ParsedCVImport;
 
     try {
       cvData = JSON.parse(outputText);
@@ -552,7 +558,7 @@ ${cvText}
         {
           error:
             status >= 500
-              ? "Der KI-Dienst ist vorübergehend nicht erreichbar. Bitte nochmals versuchen."
+              ? "Der KI-Dienst ist vorÃ¼bergehend nicht erreichbar. Bitte nochmals versuchen."
               : error.message || "KI-Analyse fehlgeschlagen.",
           details:
             process.env.NODE_ENV === "development"

@@ -1,23 +1,49 @@
-import { createClient } from "@supabase/supabase-js";
+import "server-only";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
 
-if (!supabaseUrl) {
-  throw new Error("NEXT_PUBLIC_SUPABASE_URL fehlt in .env.local.");
+type AdminClient = SupabaseClient<Database>;
+
+let adminClient: AdminClient | null = null;
+
+function getSupabaseAdmin(): AdminClient {
+  if (adminClient) return adminClient;
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !supabaseSecretKey) {
+    throw new Error(
+      "Supabase Admin configuration missing. " +
+      "Configure NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
+    );
+  }
+
+  adminClient = createClient<Database>(
+    supabaseUrl,
+    supabaseSecretKey,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    }
+  );
+
+  return adminClient;
 }
 
-if (!supabaseSecretKey) {
-  throw new Error("SUPABASE_SERVICE_ROLE_KEY fehlt in .env.local.");
-}
-
-export const supabaseAdmin = createClient(
-  supabaseUrl,
-  supabaseSecretKey,
+export const supabaseAdmin = new Proxy(
+  {} as AdminClient,
   {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
+    get(_target, property) {
+      const client = getSupabaseAdmin();
+      const value = Reflect.get(client, property, client);
+
+      return typeof value === "function"
+        ? value.bind(client)
+        : value;
     },
   }
 );
