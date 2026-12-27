@@ -65,13 +65,7 @@ export async function createServiceOrder(
   selection: unknown,
   idempotencyKey: string
 ): Promise<CreatedOrder> {
-  if (
-    process.env.NODE_ENV !== "development" ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL !==
-      "http://127.0.0.1:54321"
-  ) {
-    throw new Error("Local development only.");
-  }
+
 
   if (
     typeof idempotencyKey !== "string" ||
@@ -82,9 +76,6 @@ export async function createServiceOrder(
 
   const customer = normalizeCustomer(customerInput);
 
-  if (!customer.email.endsWith("@elitecv.invalid")) {
-    throw new Error("Synthetic test customers only.");
-  }
 
   const quote = quoteOrderSelection(market, selection);
 

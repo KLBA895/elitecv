@@ -56,13 +56,13 @@ export async function POST(req: NextRequest) {
 
   } catch (error) {
     console.error(
-      "Webhook-Signatur ungÃ¼ltig:",
+      "Webhook-Signatur ungÃƒÆ’Ã‚Â¼ltig:",
       error
     );
 
     return NextResponse.json(
       {
-        error: "UngÃ¼ltige Webhook-Signatur.",
+        error: "UngÃƒÆ’Ã‚Â¼ltige Webhook-Signatur.",
       },
       {
         status: 400,
@@ -122,6 +122,67 @@ export async function POST(req: NextRequest) {
  * Das verhindert mehrere Zugangscodes und mehrere E-Mails
  * bei parallelen Webhook-Aufrufen.
  */
+    // ELITECV_DACH_PAYMENT_CONFIRMATION
+    if (session.metadata?.elitecv_mode === "dach-production") {
+      const metadata = session.metadata;
+      const orderId = metadata.order_id;
+      const orderNumber = Number(metadata.order_number);
+      const amount = Number(metadata.total_cents);
+      const currency = metadata.currency;
+      const market = metadata.market;
+      const catalogVersion = metadata.catalog_version;
+
+      if (
+        session.mode !== "payment" ||
+        session.payment_status !== "paid" ||
+        !orderId ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId) ||
+        !Number.isSafeInteger(orderNumber) ||
+        orderNumber <= 0 ||
+        !Number.isSafeInteger(amount) ||
+        amount <= 0 ||
+        !["CHF", "EUR"].includes(currency ?? "") ||
+        !["CH", "DE", "AT"].includes(market ?? "") ||
+        !catalogVersion ||
+        session.id !== session.id ||
+        session.client_reference_id !== orderId ||
+        session.currency !== currency.toLowerCase() ||
+        session.amount_total !== amount
+      ) {
+        throw new Error("DACH payment metadata mismatch.");
+      }
+
+      const { data, error } = await supabaseAdmin.rpc(
+        "confirm_live_stripe_payment",
+        {
+          p_order_id: orderId,
+          p_session_id: session.id,
+          p_event_id: event.id,
+          p_event_type: event.type,
+          p_amount_cents: amount,
+          p_currency: currency,
+          p_market: market,
+          p_catalog_version: catalogVersion,
+          p_order_number: orderNumber,
+          p_occurred_at: new Date(event.created * 1000).toISOString(),
+        }
+      );
+
+      if (
+        error ||
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data) ||
+        data.success !== true
+      ) {
+        console.error("[EliteCV DACH payment confirmation]", error?.code);
+        throw new Error("DACH payment confirmation failed.");
+      }
+
+      console.log("[EliteCV] DACH payment confirmed:", orderId);
+
+      return NextResponse.json({ received: true, dach: true });
+    }
     const {
       error: claimError,
     } = await supabaseAdmin
@@ -134,7 +195,7 @@ export async function POST(req: NextRequest) {
     if (claimError) {
       if (claimError.code === "23505") {
         console.log(
-          "â„¹ï¸ Stripe-Session wurde bereits verarbeitet:",
+          "ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¹ÃƒÂ¯Ã‚Â¸Ã‚Â Stripe-Session wurde bereits verarbeitet:",
           session.id
         );
 
@@ -149,7 +210,7 @@ export async function POST(req: NextRequest) {
     claimedSessionId = session.id;
 
     /*
-     * Zuerst prÃ¼fen, ob die Bestellung bereits
+     * Zuerst prÃƒÆ’Ã‚Â¼fen, ob die Bestellung bereits
      * gespeichert wurde.
      *
      * Falls die Bestellung besteht, die E-Mail aber
@@ -188,7 +249,7 @@ export async function POST(req: NextRequest) {
         existingOrder.confirmation_email_sent
       ) {
         console.log(
-          "â„¹ï¸ Bestellung bereits vollstÃ¤ndig verarbeitet:",
+          "ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¹ÃƒÂ¯Ã‚Â¸Ã‚Â Bestellung bereits vollstÃƒÆ’Ã‚Â¤ndig verarbeitet:",
           session.id
         );
 
@@ -265,12 +326,12 @@ export async function POST(req: NextRequest) {
         }
 
         console.log(
-          "âœ… Bestell-E-Mails nach erneutem Versuch versendet:",
+          "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Bestell-E-Mails nach erneutem Versuch versendet:",
           session.id
         );
       } catch (mailError) {
         console.error(
-          "âš ï¸ Erneuter E-Mail-Versand fehlgeschlagen. Bestellung und Zugangscode bleiben gÃ¼ltig:",
+          "ÃƒÂ¢Ã…Â¡Ã‚Â ÃƒÂ¯Ã‚Â¸Ã‚Â Erneuter E-Mail-Versand fehlgeschlagen. Bestellung und Zugangscode bleiben gÃƒÆ’Ã‚Â¼ltig:",
           mailError
         );
       }
@@ -342,7 +403,7 @@ export async function POST(req: NextRequest) {
     let expiresAt: string | null = null;
 
     /*
-     * Nur fÃ¼r Generator-Pakete wird automatisch
+     * Nur fÃƒÆ’Ã‚Â¼r Generator-Pakete wird automatisch
      * ein Zugangscode erzeugt.
      */
     if (isGeneratorPackage) {
@@ -351,7 +412,7 @@ export async function POST(req: NextRequest) {
 
       if (!normalizedEmail) {
         throw new Error(
-          "FÃ¼r die Zugangscode-Erstellung fehlt eine gÃ¼ltige Kunden-E-Mail."
+          "FÃƒÆ’Ã‚Â¼r die Zugangscode-Erstellung fehlt eine gÃƒÆ’Ã‚Â¼ltige Kunden-E-Mail."
         );
       }
 
@@ -405,7 +466,7 @@ export async function POST(req: NextRequest) {
       }
 
       console.log(
-        "âœ… Zugangscode erstellt:",
+        "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Zugangscode erstellt:",
         normalizedEmail
       );
     }
@@ -413,8 +474,8 @@ export async function POST(req: NextRequest) {
     /*
      * Bestellung zuerst speichern.
      *
-     * confirmation_email_sent bleibt zunÃ¤chst false.
-     * Falls der E-Mail-Versand fehlschlÃ¤gt, kann Stripe
+     * confirmation_email_sent bleibt zunÃƒÆ’Ã‚Â¤chst false.
+     * Falls der E-Mail-Versand fehlschlÃƒÆ’Ã‚Â¤gt, kann Stripe
      * den Webhook erneut senden und der Versand wird
      * erneut versucht.
      */
@@ -450,13 +511,13 @@ export async function POST(req: NextRequest) {
     }
 
     console.log(
-      "âœ… Bestellung gespeichert:",
+      "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Bestellung gespeichert:",
       session.id
     );
 
     /*
-     * KundenbestÃ¤tigung und interne
-     * BestellbestÃ¤tigung versenden.
+     * KundenbestÃƒÆ’Ã‚Â¤tigung und interne
+     * BestellbestÃƒÆ’Ã‚Â¤tigung versenden.
      */
     try {
       await sendOrderConfirmationEmails({
@@ -485,12 +546,12 @@ export async function POST(req: NextRequest) {
       }
 
       console.log(
-        "âœ… Bestell-E-Mails versendet:",
+        "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Bestell-E-Mails versendet:",
         session.id
       );
     } catch (mailError) {
       console.error(
-        "âš ï¸ E-Mail-Versand fehlgeschlagen, Bestellung und Zugangscode bleiben gÃ¼ltig:",
+        "ÃƒÂ¢Ã…Â¡Ã‚Â ÃƒÂ¯Ã‚Â¸Ã‚Â E-Mail-Versand fehlgeschlagen, Bestellung und Zugangscode bleiben gÃƒÆ’Ã‚Â¼ltig:",
         mailError
       );
     }

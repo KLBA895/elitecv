@@ -133,19 +133,19 @@ export async function PATCH(
         p_actor_id: authorization.admin.userId,
 
         p_update_processing_status: hasStatus,
-        p_processing_status: hasStatus
-          ? input.processingStatus as string
-          : null,
+        p_processing_status: (
+          hasStatus ? input.processingStatus : null
+        ) as string,
 
         p_update_internal_notes: hasNotes,
-        p_internal_notes: hasNotes
-          ? input.internalNotes as string
-          : null,
+        p_internal_notes: (
+          hasNotes ? input.internalNotes : null
+        ) as string,
 
         p_update_assigned_to: hasAssignment,
-        p_assigned_to: hasAssignment
-          ? input.assignedTo as string | null
-          : null,
+        p_assigned_to: (
+          hasAssignment ? input.assignedTo : null
+        ) as string,
       }
     );
 

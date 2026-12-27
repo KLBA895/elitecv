@@ -137,3 +137,5 @@ dist
 
 passwort/
 src/app/smtp-test.js
+.vercel
+.env*
