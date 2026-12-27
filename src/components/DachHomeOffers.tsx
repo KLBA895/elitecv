@@ -11,6 +11,7 @@ interface DachHomeOffersProps {
   market: Market;
   allowMarketSelection: boolean;
   onMarketChange: (market: Market) => void;
+  publicCatalogOnly?: boolean;
 }
 
 export default function DachHomeOffers({
@@ -18,13 +19,14 @@ export default function DachHomeOffers({
   market,
   allowMarketSelection,
   onMarketChange,
+  publicCatalogOnly = false,
 }: DachHomeOffersProps) {
   const [plan, setPlan] = useState<PlanKey | null>(null);
   const de = language === "de";
 
   function selectPlan(nextPlan: PlanKey | null) {
     setPlan(nextPlan);
-    if (nextPlan) requestAnimationFrame(() => {
+    if (nextPlan && !publicCatalogOnly) requestAnimationFrame(() => {
       document.getElementById("auftrag")?.scrollIntoView({
         behavior: "smooth",
         block: "start",
@@ -70,9 +72,13 @@ export default function DachHomeOffers({
             </div>
           )}
           <p className="flex-1 text-sm text-[#0A1F44]/75">
-            {de
-              ? "Lokale DACH-Vorschau. Nur die Leistungsauswahl wird auf dem lokalen Server geprüft. Keine Kundendaten, Dateien oder Zahlungen."
-              : "Local DACH preview. Only service options are checked on the local server. No customer data, files or payments."}
+            {publicCatalogOnly
+              ? (de
+                ? "Die dargestellten Preise stammen aus dem zentralen Angebotskatalog. Für eine verbindliche Bestellung kontaktieren Sie uns bitte; der neue Checkout wird separat freigegeben."
+                : "Displayed prices come from the central service catalogue. Please contact us for a binding order; the new checkout will be enabled separately.")
+              : (de
+                ? "Lokale DACH-Vorschau. Nur die Leistungsauswahl wird auf dem lokalen Server geprüft. Keine Kundendaten, Dateien oder Zahlungen."
+                : "Local DACH preview. Only service options are checked on the local server. No customer data, files or payments.")}
           </p>
         </div>
       </header>
@@ -82,11 +88,25 @@ export default function DachHomeOffers({
         selectedPlan={plan}
         onSelectPlan={selectPlan}
       />
-      <div id="auftrag" className="scroll-mt-24">
-        {plan && (
-          <OrderConfigurator key={market + ":" + plan} market={market} language={language} plan={plan} />
-        )}
-      </div>
+      {publicCatalogOnly ? (
+        <div className="mt-8 rounded-2xl border border-[#C9A95A]/40 bg-[#FFFCF5] p-6">
+          <h3 className="text-xl font-semibold">{de ? "Individuelles Angebot anfragen" : "Request an individual offer"}</h3>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#0A1F44]/75">
+            {de
+              ? "Wählen Sie zunächst die gewünschte Leistung aus. Für die verbindliche Bestellung, die sichere Übermittlung Ihrer Unterlagen und die Zahlungsabwicklung stimmen wir den nächsten Schritt persönlich mit Ihnen ab."
+              : "Select the service you are interested in. We will coordinate the binding order, secure document transfer and payment process with you personally."}
+          </p>
+          <a href="/kontakt" className="mt-5 inline-flex rounded-xl bg-[#0A1F44] px-5 py-3 text-sm font-semibold text-white hover:bg-[#17345f]">
+            {de ? "Kontakt aufnehmen" : "Contact us"}
+          </a>
+        </div>
+      ) : (
+        <div id="auftrag" className="scroll-mt-24">
+          {plan && (
+            <OrderConfigurator key={market + ":" + plan} market={market} language={language} plan={plan} />
+          )}
+        </div>
+      )}
     </section>
   );
 }

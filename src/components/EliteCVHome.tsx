@@ -35,6 +35,7 @@ const content = {
     nav: [
       { label: "CV-Generator", href: "/cv-generator" },
       { label: "Leistungen", href: "#leistungen" },
+      { label: "Talent Search", href: "#talent-search" },
       { label: "Preise", href: "#preise" },
       { label: "Ratgeber", href: "/ratgeber" },
       { label: "Kontakt", href: "/kontakt" },
@@ -202,6 +203,7 @@ const content = {
     nav: [
       { label: "CV Generator", href: "/cv-generator" },
       { label: "Services", href: "#leistungen" },
+      { label: "Talent Search", href: "#talent-search" },
       { label: "Pricing", href: "#preise" },
       { label: "Guides", href: "/guides" },
       { label: "Contact", href: "/kontakt" },
@@ -1281,12 +1283,38 @@ export default function EliteCVHome({
           <div className="mt-9 grid gap-5 md:grid-cols-3">{t.methodeCards.map((item) => <article key={item.title} className="rounded-2xl border border-[#0A1F44]/10 bg-white p-7 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[#C9A95A]/70 hover:shadow-md"><p className="text-xs font-semibold tracking-[0.2em] text-[#C9A95A]">{item.title}</p><p className="mt-3 text-2xl font-semibold">{item.heading}</p><p className="mt-3 leading-relaxed text-[#0A1F44]/70">{item.text}</p></article>)}</div>
         </section>
 
-        {isDachPreview ? (
+        <section id="talent-search" className="mx-auto w-full max-w-7xl px-6 pb-16">
+          <div className="grid gap-8 rounded-3xl border border-[#0A1F44]/10 bg-[#F8F9FB] p-7 md:grid-cols-[1.15fr_0.85fr] md:p-10">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#99772B]">EliteCV Business Services</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.02em]">{lang === "de" ? "Talent Search & Recruiting" : "Talent Search & Recruiting"}</h2>
+              <p className="mt-4 leading-relaxed text-[#0A1F44]/75">
+                {lang === "de"
+                  ? "Wir unterstützen Unternehmen bei der strukturierten Suche und Vorauswahl qualifizierter Fach- und Führungskräfte. Von der Definition des Anforderungsprofils über Talent-Dossiers bis zur Shortlist und Mandatsbegleitung."
+                  : "We support companies with structured sourcing and pre-selection of qualified professionals and executives — from defining the role profile to talent dossiers, shortlists and mandate support."}
+              </p>
+              <a href="/kontakt" className="mt-6 inline-flex rounded-xl bg-[#0A1F44] px-5 py-3 text-sm font-semibold text-white hover:bg-[#17345f]">
+                {lang === "de" ? "Recruiting-Anfrage stellen" : "Discuss a recruiting mandate"}
+              </a>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(lang === "de"
+                ? ["Talent Search", "Kompetenz- und Talent-Dossiers", "Shortlists & Vorauswahl", "Mandatsverwaltung"]
+                : ["Talent search", "Skills and talent dossiers", "Shortlists & pre-selection", "Mandate management"]
+              ).map((item) => (
+                <div key={item} className="flex min-h-24 items-center rounded-2xl border border-[#0A1F44]/10 bg-white p-5 text-sm font-semibold text-[#0A1F44]">{item}</div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {(isDachPreview || displayMarket === "CH") ? (
           <DachHomeOffers
             language={lang}
             market={displayMarket}
             allowMarketSelection={allowMarketSelection}
             onMarketChange={setTestMarket}
+            publicCatalogOnly={!isDachPreview}
           />
         ) : (
         <section id="preise" className="mx-auto w-full max-w-7xl px-6 pb-20 pt-6">
