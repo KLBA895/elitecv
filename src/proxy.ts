@@ -20,19 +20,6 @@ export function proxy(request: NextRequest) {
   }
 
 
-  // Protect all routes, not just the homepage, on unreleased market domains.
-  // Local development (including explicit market simulations) remains available.
-  if (!isDevelopment && (market === "DE" || market === "AT")) {
-    return new NextResponse("Diese Länderversion ist noch nicht freigeschaltet.", {
-      status: 404,
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Robots-Tag": "noindex, nofollow",
-      },
-    });
-  }
-
   const response = NextResponse.next();
   if (previewAdminPath) response.headers.set("Cache-Control", "no-store");
 
