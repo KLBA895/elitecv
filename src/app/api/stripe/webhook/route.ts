@@ -144,7 +144,6 @@ export async function POST(req: NextRequest) {
         !["CHF", "EUR"].includes(currency ?? "") ||
         !["CH", "DE", "AT"].includes(market ?? "") ||
         !catalogVersion ||
-        session.id !== session.id ||
         session.client_reference_id !== orderId ||
         session.currency !== currency.toLowerCase() ||
         session.amount_total !== amount
