@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { getMarketFromHost } from "@/lib/markets";
 import { resolveRequestMarketConfig } from "@/lib/market-request";
@@ -17,6 +18,10 @@ function reply(data: unknown, status = 200) {
 }
 
 export async function POST(request: NextRequest) {
+  // ELITECV_PREVIEW_LIVE_GUARD: the preview has a separate, sandbox-only API.
+  if (process.env.VERCEL_ENV === "preview") {
+    return reply({ success: false, error: "Not found" }, 404);
+  }
   const config = resolveRequestMarketConfig(request.headers);
 
   if (!config) {
@@ -45,11 +50,29 @@ export async function POST(request: NextRequest) {
     return reply({ success: false, error: "JSON erforderlich." }, 415);
   }
 
-  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  const chTestMode =
+    config.market === "CH" &&
+    process.env.ELITECV_CH_CHECKOUT_MODE === "test";
 
-  if (!key || !/^(sk|rk)_live_[A-Za-z0-9_]+$/.test(key)) {
-    return reply({ success: false, error: "Live-Zahlung nicht konfiguriert." }, 503);
+  if (chTestMode) {
+    return reply({ success: false, error: "CH-Testmodus nur in Preview." }, 404);
   }
+  const key = chTestMode
+    ? process.env.STRIPE_SECRET_KEY_TEST?.trim()
+    : process.env.STRIPE_SECRET_KEY?.trim();
+
+  const validKey = chTestMode
+    ? Boolean(key && /^sk_test_[A-Za-z0-9_]+$/.test(key))
+    : Boolean(key && /^(sk|rk)_live_[A-Za-z0-9_]+$/.test(key));
+
+  if (!key || !validKey) {
+    return reply({
+      success: false,
+      error: "Stripe-Konfiguration für diesen Checkout-Modus ungültig."
+    }, 503);
+  }
+
+  const checkoutStripe = chTestMode ? new Stripe(key) : stripe;
 
   let body: Record<string, unknown>;
 
@@ -103,7 +126,7 @@ export async function POST(request: NextRequest) {
       email: string;
     };
 
-    const session = await stripe.checkout.sessions.create(
+    const session = await checkoutStripe.checkout.sessions.create(
       {
         mode: "payment",
         line_items: lineItems,
@@ -114,7 +137,7 @@ export async function POST(request: NextRequest) {
         cancel_url: `${config.baseUrl}/bestellung?cancelled=1`,
         allow_promotion_codes: false,
         metadata: {
-          elitecv_mode: "dach-production",
+          elitecv_mode: chTestMode ? "ch-test" : "dach-production",
           order_id: order.orderId,
           order_number: String(order.orderNumber),
           catalog_version: quote.catalogVersion,
@@ -131,8 +154,8 @@ export async function POST(request: NextRequest) {
     );
 
     if (
-      session.livemode !== true ||
-      !session.id.startsWith("cs_live_") ||
+      session.livemode !== (!chTestMode) ||
+      !session.id.startsWith(chTestMode ? "cs_test_" : "cs_live_") ||
       session.currency !== quote.currency.toLowerCase() ||
       session.amount_total !== quote.totalCents ||
       !session.url ||
@@ -150,7 +173,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       try {
-        await stripe.checkout.sessions.expire(session.id);
+        await checkoutStripe.checkout.sessions.expire(session.id);
       } catch {
         console.error("[EliteCV] Checkout session expiry failed.");
       }

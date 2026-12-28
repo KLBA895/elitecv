@@ -296,6 +296,9 @@ isOneToOne: false
             "admin_update_service_order":
 { Args: { "p_actor_id": string,"p_assigned_to": string,"p_internal_notes": string,"p_order_id": string,"p_processing_status": string,"p_update_assigned_to": boolean,"p_update_internal_notes": boolean,"p_update_processing_status": boolean }; Returns: Json
                            },
+"confirm_test_stripe_payment":
+{ Args: { "p_amount_cents": number,"p_catalog_version": string,"p_currency": string,"p_event_id": string,"p_event_type": string,"p_market": string,"p_occurred_at": string,"p_order_id": string,"p_order_number": number,"p_session_id": string }; Returns: Json
+                           },
 "confirm_live_stripe_payment":
 { Args: { "p_amount_cents": number,"p_catalog_version": string,"p_currency": string,"p_event_id": string,"p_event_type": string,"p_market": string,"p_occurred_at": string,"p_order_id": string,"p_order_number": number,"p_session_id": string }; Returns: Json
                            } |

@@ -43,7 +43,7 @@ const addonLabels: Record<string, string> = {
     "Professionelles Motivationsschreiben",
 
   translation:
-    "CV-Ãœbersetzung DE â†” EN",
+    "CV-Übersetzung DE ↔ EN",
 
   referenceAnalysis:
     "Arbeitszeugnis-Analyse",
@@ -109,7 +109,7 @@ export async function sendOrderConfirmationEmails({
       "PDF-Export",
       "3 Tage Zugriff",
       "Individuelle Farbauswahl",
-      "Deutsch inklusive Â· Englisch + CHF 29",
+      "Deutsch inklusive · Englisch + CHF 29",
     ],
 
     generatorExecutive: [
@@ -117,14 +117,14 @@ export async function sendOrderConfirmationEmails({
       "PDF-Export",
       "5 Tage Zugriff",
       "Individuelle Farbauswahl",
-      "Deutsch inklusive Â· Englisch + CHF 29",
+      "Deutsch inklusive · Englisch + CHF 29",
     ],
 
     professional: [
-      "PersÃ¶nliche Executive-CV-Optimierung",
+      "Persönliche Executive-CV-Optimierung",
       "Strategische Karrierepositionierung",
       "Professionelles Executive-Design",
-      "PersÃ¶nliche Executive-Beratung",
+      "Persönliche Executive-Beratung",
     ],
 
     linkedin: [
@@ -140,9 +140,9 @@ export async function sendOrderConfirmationEmails({
       "Professionelle CV-Optimierung",
       "Professionelles Premium-CV-Design",
       "LinkedIn Professional inkl. Optimierungsbericht & Banner",
-      "Professionelle CV-Ãœbersetzung (DE â†” EN)",
+      "Professionelle CV-Übersetzung (DE ↔ EN)",
       "1 professionelles Motivationsschreiben inklusive",
-      "Priorisierte Bearbeitung innerhalb von 3â€“5 Werktagen",
+      "Priorisierte Bearbeitung innerhalb von 3–5 Werktagen",
     ],
 
     elite: [
@@ -150,9 +150,9 @@ export async function sendOrderConfirmationEmails({
       "Individuelle Executive-Karrierestrategie",
       "Executive CV-Optimierung & professionelles Design",
       "LinkedIn Professional inkl. Optimierungsbericht & Banner",
-      "Professionelle CV-Ãœbersetzung (DE â†” EN)",
+      "Professionelle CV-Übersetzung (DE ↔ EN)",
       "CV-, LinkedIn- und Bewerbungsstrategie",
-      "PersÃ¶nliche Betreuung",
+      "Persönliche Betreuung",
     ],
   };
 
@@ -162,9 +162,9 @@ export async function sendOrderConfirmationEmails({
   const includedServicesText =
     includedServices.length > 0
       ? includedServices
-        .map((service) => `âœ“ ${service}`)
+        .map((service) => `✓ ${service}`)
         .join("\n")
-      : "GemÃ¤ss gewÃ¤hltem Paket";
+      : "Gemäss gewähltem Paket";
 
   const selectedAddonLabels =
     getAddonLabels(addons);
@@ -174,7 +174,7 @@ export async function sendOrderConfirmationEmails({
       ? selectedAddonLabels
         .map((addon) => `+ ${addon}`)
         .join("\n")
-      : "Keine zusÃ¤tzlich gebuchten Leistungen";
+      : "Keine zusätzlich gebuchten Leistungen";
 
   const expiryText =
     formatExpiryDate(expiresAt);
@@ -189,7 +189,7 @@ export async function sendOrderConfirmationEmails({
 
   if (!customerEmail) {
     throw new Error(
-      "Kunden-E-Mail fÃ¼r BestÃ¤tigung fehlt."
+      "Kunden-E-Mail für Bestätigung fehlt."
     );
   }
 
@@ -205,15 +205,15 @@ export async function sendOrderConfirmationEmails({
 Ihr Zugangscode:
 ${accessCode}
 
-GÃ¼ltig bis:
+Gültig bis:
 ${expiryText ?? "Nicht angegeben"}
 
 Bitte bewahren Sie den Zugangscode sicher auf.
 `
       : `
-Ihre Zahlung wurde erfolgreich bestÃ¤tigt.
+Ihre Zahlung wurde erfolgreich bestätigt.
 
-Die weitere Bearbeitung Ihres Auftrags erfolgt persÃ¶nlich.
+Die weitere Bearbeitung Ihres Auftrags erfolgt persönlich.
 `;
 
   await sendMail({
@@ -221,13 +221,13 @@ Die weitere Bearbeitung Ihres Auftrags erfolgt persÃ¶nlich.
 
     subject:
       accessCode
-        ? "Ihre EliteCV-Bestellung â€“ persÃ¶nlicher Zugangscode"
-        : "Ihre EliteCV-Bestellung wurde bestÃ¤tigt",
+        ? "Ihre EliteCV-Bestellung – persönlicher Zugangscode"
+        : "Ihre EliteCV-Bestellung wurde bestätigt",
 
     text: `
 ${customerGreeting}
 
-vielen Dank fÃ¼r Ihre Bestellung bei EliteCV.
+vielen Dank für Ihre Bestellung bei EliteCV.
 
 Paket:
 ${packageLabel}
@@ -238,13 +238,13 @@ ${includedServicesText}
 Sprache:
 ${language === "en" ? "Englisch" : "Deutsch"}
 
-ZusÃ¤tzlich gebuchte Leistungen:
+Zusätzlich gebuchte Leistungen:
 ${addonsText}
 
 Gesamtbetrag:
 ${formatCurrency(totalAmount)}
 ${accessCodeSection}
-Freundliche GrÃ¼sse
+Freundliche Grüsse
 
 EliteCV
 www.elitecv.ch
@@ -256,7 +256,7 @@ www.elitecv.ch
     replyTo: customerEmail,
 
     subject:
-      `Neue bezahlte Bestellung â€“ ${packageLabel}`,
+      `Neue bezahlte Bestellung – ${packageLabel}`,
 
     text: `
 Neue bezahlte EliteCV-Bestellung
@@ -282,7 +282,7 @@ ${includedServicesText}
 Sprache:
 ${language}
 
-ZusÃ¤tzlich gebuchte Leistungen:
+Zusätzlich gebuchte Leistungen:
 ${addonsText}
 
 Gesamtbetrag:
@@ -291,7 +291,7 @@ ${formatCurrency(totalAmount)}
 Zugangscode:
 ${accessCode || "Kein Zugangscode"}
 
-GÃ¼ltig bis:
+Gültig bis:
 ${expiryText || "Nicht zutreffend"}
 
 Stripe Session:

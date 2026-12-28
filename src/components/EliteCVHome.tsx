@@ -1314,7 +1314,7 @@ export default function EliteCVHome({
             market={displayMarket}
             allowMarketSelection={allowMarketSelection}
             onMarketChange={setTestMarket}
-            publicCatalogOnly={!isDachPreview}
+            publicCatalogOnly={false}
           />
         ) : (
         <section id="preise" className="mx-auto w-full max-w-7xl px-6 pb-20 pt-6">

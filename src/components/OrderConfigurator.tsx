@@ -72,6 +72,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
   const [verifiedSelection, setVerifiedSelection] = useState("");
   const [createdTestOrder, setCreatedTestOrder] = useState<{ selection: string; id: string } | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+  const previewAttemptRef = useRef<{ selection: string; id: string } | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [invalidFiles, setInvalidFiles] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -190,6 +191,28 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
     data.delete("files");
     selectedFiles.forEach((file) => data.append("files", file));
     const value = (key: string) => String(data.get(key) ?? "").trim();
+    // ELITECV_CUSTOMER_VALIDATION_V1
+    const firstName = value("firstName");
+    const lastName = value("lastName");
+    const email = value("email");
+
+    if (!firstName || firstName.length > 100) {
+      setError(tr("Bitte geben Sie einen gültigen Vornamen ein.", "Please enter a valid first name."));
+      return;
+    }
+
+    if (!lastName || lastName.length > 100) {
+      setError(tr("Bitte geben Sie einen gültigen Nachnamen ein.", "Please enter a valid last name."));
+      return;
+    }
+
+    if (
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      setError(tr("Bitte geben Sie eine gültige E-Mail-Adresse ein.", "Please enter a valid email address."));
+      return;
+    }
 
     if (needsApplication && specificJob && jobSource === "link") {
       try {
@@ -235,7 +258,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "omit",
+          credentials: "same-origin",
           cache: "no-store",
           signal: controller.signal,
           body: JSON.stringify(selection),
@@ -276,6 +299,55 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
         return;
       }
 
+      // ELITECV_CH_CHECKOUT_ROUTING_V3
+      const isPreviewHost = window.location.hostname.endsWith(".vercel.app");
+      if (market === "CH" && effectivePayment === "stripe" &&
+          (isPreviewHost || process.env.NODE_ENV !== "development")) {
+        // Keep the same attempt ID when a preview request is retried.
+        let idempotencyKey: string;
+        if (isPreviewHost) {
+          const previous = previewAttemptRef.current;
+          const attempt = previous && previous.selection === selectionKey
+            ? previous : { selection: selectionKey, id: crypto.randomUUID() };
+          previewAttemptRef.current = attempt;
+          idempotencyKey = attempt.id;
+        } else {
+          idempotencyKey = crypto.randomUUID();
+        }
+        const response = await fetch(
+          isPreviewHost ? "/api/orders/ch-preview" : "/api/orders/create",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+            body: JSON.stringify(isPreviewHost
+              ? { selection, idempotencyKey }
+              : { customer: { firstName, lastName, email }, selection, idempotencyKey }),
+          }
+        );
+        const checkout = await response.json();
+        if (controller.signal.aborted || requestRef.current !== controller) return;
+        if (!response.ok || checkout.success !== true ||
+            checkout.currency !== "CHF" || checkout.totalCents !== confirmed.totalCents ||
+            typeof checkout.checkoutUrl !== "string" ||
+            (isPreviewHost && checkout.mode !== "sandbox-only")) {
+          const code = typeof checkout.code === "string" && /^[a-z-]{1,40}$/.test(checkout.code)
+            ? ` (${checkout.code})` : "";
+          setError(tr("Checkout konnte nicht geöffnet werden" + code + ".",
+            "Checkout could not be opened" + code + "."));
+          return;
+        }
+        const checkoutUrl = new URL(checkout.checkoutUrl);
+        if (checkoutUrl.origin !== "https://checkout.stripe.com" ||
+            checkoutUrl.username || checkoutUrl.password) {
+          throw new Error("Invalid Stripe checkout URL");
+        }
+        setVerifiedSelection(selectionKey);
+        window.location.assign(checkoutUrl.href);
+        return;
+      }
       setVerifiedSelection(selectionKey);
       setNotice(tr(
         `Serverpreis bestätigt: ${formatMarketPrice(market, confirmed.totalCents)}. Keine Bestellung, Zahlung oder Übertragung persönlicher Daten.`,
@@ -283,7 +355,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
       ));
     } catch {
       if (!controller.signal.aborted && requestRef.current === controller) {
-        setError(tr("Der lokale Server konnte nicht erreicht werden.", "The local server could not be reached."));
+        setError(tr("Die Preisprüfung oder der Checkout konnte nicht abgeschlossen werden.", "Price validation or checkout could not be completed."));
       }
     } finally {
       if (requestRef.current === controller) {
@@ -383,8 +455,11 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
             <p className="mt-1 text-2xl font-bold">{price(plan)}</p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-medium">{tr("Name", "Name")}
-                <input name="name" required autoComplete="off" className={field} placeholder={tr("Max Muster", "Sample Name")} />
+              <label className="text-sm font-medium">{tr("Vorname", "First name")}
+                <input name="firstName" required maxLength={100} autoComplete="given-name" className={field} placeholder={tr("Max", "John")} />
+              </label>
+              <label className="text-sm font-medium">{tr("Nachname", "Last name")}
+                <input name="lastName" required maxLength={100} autoComplete="family-name" className={field} placeholder={tr("Muster", "Smith")} />
               </label>
               <label className="text-sm font-medium">{tr("E-Mail", "Email")}
                 <input name="email" type="email" required autoComplete="off" className={field} placeholder="test@example.com" />
@@ -689,7 +764,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
 
           {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           {notice && verifiedSelection === selectionKey && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-          <p className="mt-3 text-xs text-[#0A1F44]/65">{tr("Die Preisprüfung bleibt lokal. Keine Zahlung und keine Übertragung von Kundendaten oder Dateien.", "Price validation remains local. No payment or transmission of customer data or files.")}</p>
+          <p className="mt-3 text-xs text-[#0A1F44]/65">{tr("In der Testvorschau werden nur die Leistungen und fiktive Bestelldaten übertragen. Keine echte Zahlung und keine Dokumente.", "Preview mode sends selected services and fictional order details only. No real payment or documents.")}</p>
           {process.env.NODE_ENV === "development" && verifiedSelection === selectionKey && quote && (
             <div className="mt-5 border-t border-[#0A1F44]/10 pt-4">
               {createdTestOrder?.selection === selectionKey ? (
@@ -708,7 +783,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
               </p>
             </div>
           )}
-          {process.env.NODE_ENV === "development" && effectivePayment === "stripe" && verifiedSelection === selectionKey && quote && (
+          {market !== "CH" && process.env.NODE_ENV === "development" && effectivePayment === "stripe" && verifiedSelection === selectionKey && quote && (
             <div className="mt-5 border-t border-[#0A1F44]/10 pt-4">
               <button type="button" onClick={openSandbox} disabled={openingSandbox || checking}
                 className="w-full rounded-xl border border-[#C9A95A] bg-[#FFFCF5] px-4 py-3 text-sm font-semibold disabled:opacity-50">

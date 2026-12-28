@@ -56,13 +56,13 @@ export async function POST(req: NextRequest) {
 
   } catch (error) {
     console.error(
-      "Webhook-Signatur ungÃƒÆ’Ã‚Â¼ltig:",
+      "Webhook-Signatur ungültig:",
       error
     );
 
     return NextResponse.json(
       {
-        error: "UngÃƒÆ’Ã‚Â¼ltige Webhook-Signatur.",
+        error: "Ungültige Webhook-Signatur.",
       },
       {
         status: 400,
@@ -194,7 +194,7 @@ export async function POST(req: NextRequest) {
     if (claimError) {
       if (claimError.code === "23505") {
         console.log(
-          "ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¹ÃƒÂ¯Ã‚Â¸Ã‚Â Stripe-Session wurde bereits verarbeitet:",
+          "Stripe-Session wurde bereits verarbeitet:",
           session.id
         );
 
@@ -209,7 +209,7 @@ export async function POST(req: NextRequest) {
     claimedSessionId = session.id;
 
     /*
-     * Zuerst prÃƒÆ’Ã‚Â¼fen, ob die Bestellung bereits
+     * Zuerst prüfen, ob die Bestellung bereits
      * gespeichert wurde.
      *
      * Falls die Bestellung besteht, die E-Mail aber
@@ -248,7 +248,7 @@ export async function POST(req: NextRequest) {
         existingOrder.confirmation_email_sent
       ) {
         console.log(
-          "ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¹ÃƒÂ¯Ã‚Â¸Ã‚Â Bestellung bereits vollstÃƒÆ’Ã‚Â¤ndig verarbeitet:",
+          "Bestellung bereits vollständig verarbeitet:",
           session.id
         );
 
@@ -325,12 +325,12 @@ export async function POST(req: NextRequest) {
         }
 
         console.log(
-          "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Bestell-E-Mails nach erneutem Versuch versendet:",
+          "Bestell-E-Mails nach erneutem Versuch versendet:",
           session.id
         );
       } catch (mailError) {
         console.error(
-          "ÃƒÂ¢Ã…Â¡Ã‚Â ÃƒÂ¯Ã‚Â¸Ã‚Â Erneuter E-Mail-Versand fehlgeschlagen. Bestellung und Zugangscode bleiben gÃƒÆ’Ã‚Â¼ltig:",
+          "Erneuter E-Mail-Versand fehlgeschlagen. Bestellung und Zugangscode bleiben gültig:",
           mailError
         );
       }
@@ -402,7 +402,7 @@ export async function POST(req: NextRequest) {
     let expiresAt: string | null = null;
 
     /*
-     * Nur fÃƒÆ’Ã‚Â¼r Generator-Pakete wird automatisch
+     * Nur für Generator-Pakete wird automatisch
      * ein Zugangscode erzeugt.
      */
     if (isGeneratorPackage) {
@@ -411,7 +411,7 @@ export async function POST(req: NextRequest) {
 
       if (!normalizedEmail) {
         throw new Error(
-          "FÃƒÆ’Ã‚Â¼r die Zugangscode-Erstellung fehlt eine gÃƒÆ’Ã‚Â¼ltige Kunden-E-Mail."
+          "Für die Zugangscode-Erstellung fehlt eine gültige Kunden-E-Mail."
         );
       }
 
@@ -465,7 +465,7 @@ export async function POST(req: NextRequest) {
       }
 
       console.log(
-        "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Zugangscode erstellt:",
+        "Zugangscode erstellt:",
         normalizedEmail
       );
     }
@@ -473,8 +473,8 @@ export async function POST(req: NextRequest) {
     /*
      * Bestellung zuerst speichern.
      *
-     * confirmation_email_sent bleibt zunÃƒÆ’Ã‚Â¤chst false.
-     * Falls der E-Mail-Versand fehlschlÃƒÆ’Ã‚Â¤gt, kann Stripe
+     * confirmation_email_sent bleibt zunächst false.
+     * Falls der E-Mail-Versand fehlschlägt, kann Stripe
      * den Webhook erneut senden und der Versand wird
      * erneut versucht.
      */
@@ -510,13 +510,13 @@ export async function POST(req: NextRequest) {
     }
 
     console.log(
-      "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Bestellung gespeichert:",
+      "Bestellung gespeichert:",
       session.id
     );
 
     /*
-     * KundenbestÃƒÆ’Ã‚Â¤tigung und interne
-     * BestellbestÃƒÆ’Ã‚Â¤tigung versenden.
+     * Kundenbestätigung und interne
+     * Bestellbestätigung versenden.
      */
     try {
       await sendOrderConfirmationEmails({
@@ -545,12 +545,12 @@ export async function POST(req: NextRequest) {
       }
 
       console.log(
-        "ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Bestell-E-Mails versendet:",
+        "Bestell-E-Mails versendet:",
         session.id
       );
     } catch (mailError) {
       console.error(
-        "ÃƒÂ¢Ã…Â¡Ã‚Â ÃƒÂ¯Ã‚Â¸Ã‚Â E-Mail-Versand fehlgeschlagen, Bestellung und Zugangscode bleiben gÃƒÆ’Ã‚Â¼ltig:",
+        "E-Mail-Versand fehlgeschlagen, Bestellung und Zugangscode bleiben gültig:",
         mailError
       );
     }

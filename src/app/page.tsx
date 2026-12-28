@@ -101,11 +101,6 @@ export default async function HomePage({
   const { actualMarket, displayMarket, isDevelopment, allowMarketSelection, initialLanguage } =
     await resolveHomeContext(searchParams);
 
-  // The German and Austrian sites must not sell using the old Swiss checkout.
-  // Remove this gate only after checkout, country content and legal pages are ready.
-  if (!isDevelopment && actualMarket && actualMarket !== "CH") {
-    notFound();
-  }
 
   return (
     <EliteCVHome
