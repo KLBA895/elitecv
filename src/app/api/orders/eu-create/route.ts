@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     // Reuse the existing session, if present. Never open a second payment for a paid/expired order.
     const session=stored.stripe_session_id ? await stripe.checkout.sessions.retrieve(stored.stripe_session_id) :
       await stripe.checkout.sessions.create({
-        mode:"payment",line_items:lineItems,locale:quote.interfaceLanguage,
+        mode:"payment",adaptive_pricing:{enabled:false},line_items:lineItems,locale:quote.interfaceLanguage,
         customer_email:String(body.customer.email).trim().toLowerCase(),
         client_reference_id:order.orderId,
         success_url:`${MARKETS[market].baseUrl}/eu-zahlung-erfolgreich?session_id={CHECKOUT_SESSION_ID}`,

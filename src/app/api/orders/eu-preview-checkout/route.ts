@@ -19,7 +19,7 @@ export async function POST(request:Request) {
     const {quote,lineItems}=prepareStripeOrder(market,JSON.parse(raw));
     const stripe=new Stripe(key);
     const session=await stripe.checkout.sessions.create({
-      mode:"payment",line_items:lineItems,locale:quote.interfaceLanguage,
+      mode:"payment",adaptive_pricing:{enabled:false},line_items:lineItems,locale:quote.interfaceLanguage,
       customer_email:"test@example.com",
       success_url:`${origin}/eu-test-result?session_id={CHECKOUT_SESSION_ID}&market=${market}`,
       cancel_url:`${origin}/eu-preview?market=${market}#preise`,
