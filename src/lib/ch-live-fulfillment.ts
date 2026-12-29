@@ -70,6 +70,7 @@ export async function fulfillChLiveOrder(orderId: string) {
     : "";
   const languages = (order.cover_letter_languages ?? []).join(", ");
   await sendOnce(orderId,"customer",() => sendMail({
+    from: process.env.SMTP_FROM_CH || undefined,
     to:customer.email,
     subject:lang === "de" ? `EliteCV – Bestellung Nr. ${order.order_number} bestätigt`
       : `EliteCV – order no. ${order.order_number} confirmed`,

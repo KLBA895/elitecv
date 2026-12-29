@@ -75,6 +75,7 @@ export async function fulfillEuLiveOrder(orderId: string) {
     : "";
   const languages = (order.cover_letter_languages ?? []).join(", ");
   await sendOnce(orderId,"customer",() => sendMail({
+    from: (market === "DE" ? process.env.SMTP_FROM_DE : process.env.SMTP_FROM_AT) || undefined,
     to:customer.email,
     subject:lang === "de" ? `EliteCV – Bestellung Nr. ${order.order_number} bestätigt`
       : `EliteCV – order no. ${order.order_number} confirmed`,
