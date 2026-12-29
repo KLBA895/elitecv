@@ -1,4 +1,4 @@
-import type { Language } from "./markets";
+import type { Language, Market } from "./markets";
 import type { PriceKey } from "./pricing";
 
 type Bilingual = Record<Language, string>;
@@ -244,11 +244,25 @@ export const INCLUDED_ADDONS: Partial<
   elite: ["linkedin", "translation"],
 };
 
-export function getAvailableAddons(plan: PlanKey): AddonKey[] {
+export function getProductForMarket(market: Market, key: PriceKey): Product {
+  if (market !== "CH") return PRODUCTS[key];
+  if (key === "basic") return {...PRODUCTS[key], name:t("Professional Assessment","Professional Assessment"),note:t("Schriftliche Analyse und Empfehlungen, kein neu erstellter CV.","Written assessment and recommendations, not a newly created CV.")};
+  if (key === "professional") return {...PRODUCTS[key], name:t("CV Professional","CV Professional")};
+  if (key === "premium") return product(t("CV Premium","CV Premium"), [
+    ...PRODUCTS.professional.details,
+    t("Ein individuelles Motivationsschreiben in Deutsch oder Englisch inklusive","One tailored cover letter in German or English included"),
+  ],t("Zweite Sprachversion des Schreibens + CHF 59. LinkedIn-Check und CV-Übersetzung optional.","Second language version of the letter + CHF 59. LinkedIn check and CV translation optional."));
+  return PRODUCTS[key];
+}
+
+export function getIncludedAddons(plan: PlanKey, market?: Market): readonly AddonKey[] {
+  return market === "CH" && plan === "premium" ? ["coverLetterSingle"] : INCLUDED_ADDONS[plan] ?? [];
+}
+export function getAvailableAddons(plan: PlanKey, market?: Market): AddonKey[] {
   return ADDON_KEYS.filter(
     (addon) =>
       addon !== plan &&
-      !(INCLUDED_ADDONS[plan] ?? []).includes(addon)
+      (!getIncludedAddons(plan,market).includes(addon) || (market === "CH" && plan === "premium" && addon === "coverLetterSingle"))
   );
 }
 

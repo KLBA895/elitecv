@@ -57,12 +57,17 @@ export function calculateOrderPrice(input: OrderPricingInput) {
   }
 
   const requestedAddons = [...new Set(input.addons ?? [])];
+  const chPremium = market === "CH" && plan === "premium";
+  if (chPremium && !requestedAddons.includes("coverLetterSingle") && !requestedAddons.includes("coverLetterBilingual")) {
+    requestedAddons.push("coverLetterSingle");
+  }
+  const effectiveCoverLetterLanguage = chPremium ? coverLetterLanguage ?? documentLanguage : coverLetterLanguage;
 
   if (requestedAddons.some((addon) => !ADDON_KEYS.includes(addon))) {
     throw new Error("Ungültige Zusatzleistung.");
   }
 
-  const availableAddons = getAvailableAddons(plan);
+  const availableAddons = getAvailableAddons(plan, market);
   const addons = requestedAddons.filter(
     (addon) => availableAddons.includes(addon)
   );
@@ -76,16 +81,16 @@ export function calculateOrderPrice(input: OrderPricingInput) {
 
   if (
     hasSingleLetter &&
-    coverLetterLanguage !== "de" &&
-    coverLetterLanguage !== "en"
+    effectiveCoverLetterLanguage !== "de" &&
+    effectiveCoverLetterLanguage !== "en"
   ) {
     throw new Error("Bitte die Sprache des Motivationsschreibens auswählen.");
   }
 
   const coverLetterLanguages: Language[] = hasBilingualLetter
     ? ["de", "en"]
-    : hasSingleLetter && coverLetterLanguage
-      ? [coverLetterLanguage]
+    : hasSingleLetter && effectiveCoverLetterLanguage
+      ? [effectiveCoverLetterLanguage]
       : [];
 
   const referenceCount = addons.includes("referenceAnalysis")
@@ -127,6 +132,11 @@ export function calculateOrderPrice(input: OrderPricingInput) {
   }
 
   for (const addon of addons) {
+    if (chPremium && addon === "coverLetterSingle") continue;
+    if (chPremium && addon === "coverLetterBilingual") {
+      lines.push({key:addon,quantity:1,unitAmountCents:5900,totalCents:5900});
+      continue;
+    }
     addLine(addon, addon === "referenceAnalysis" ? referenceCount : 1);
   }
 

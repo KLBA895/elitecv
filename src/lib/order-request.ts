@@ -1,10 +1,13 @@
 import type { Language, Market } from "./markets";
 import { MARKET_TERMS } from "./market-content";
-import { PLAN_KEYS, ADDON_KEYS, PRODUCTS, type PlanKey, type AddonKey } from "./products";
+import { PLAN_KEYS, ADDON_KEYS, getProductForMarket, type PlanKey, type AddonKey } from "./products";
 import { calculateOrderPrice, type PaymentChannel } from "./order-pricing";
 
 /** Identifies the new offer model; persist with future orders and price snapshots. */
 export const ORDER_CATALOG_VERSION = "dach-2027-v1";
+export function getOrderCatalogVersion(market: Market) {
+  return market === "CH" ? "ch-2027-v2" : ORDER_CATALOG_VERSION;
+}
 
 const ALLOWED_FIELDS = new Set([
   "plan",
@@ -98,7 +101,7 @@ export function quoteOrderSelection(market: Market, body: unknown) {
   return {
     ...quote,
     interfaceLanguage: selection.interfaceLanguage,
-    catalogVersion: ORDER_CATALOG_VERSION,
+    catalogVersion: getOrderCatalogVersion(market),
   };
 }
 
@@ -121,7 +124,7 @@ export function prepareStripeOrder(market: Market, body: unknown) {
       product_data: {
         name: line.key === "referenceAnalysis"
           ? MARKET_TERMS[market][quote.interfaceLanguage].referenceAnalysisName
-          : PRODUCTS[line.key].name[quote.interfaceLanguage],
+          : getProductForMarket(market,line.key).name[quote.interfaceLanguage],
       },
     },
   }));

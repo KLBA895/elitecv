@@ -1,0 +1,91 @@
+import { chLiveDb } from "@/lib/ch-live";
+import { generateAccessCode, hashAccessCode } from "@/lib/access-codes";
+import { sendMail } from "@/lib/mailer";
+import { PRODUCTS, getProductForMarket } from "@/lib/products";
+import { formatMarketPrice } from "@/lib/order-pricing";
+
+type Audience = "customer" | "internal";
+
+function label(key: string, lang: "de" | "en"): string {
+  return Object.prototype.hasOwnProperty.call(PRODUCTS,key)
+    ? getProductForMarket("CH",key as keyof typeof PRODUCTS).name[lang] : key;
+}
+
+async function sendOnce(orderId: string, audience: Audience, action: () => Promise<unknown>) {
+  const db = chLiveDb();
+  const claim = await db.rpc("claim_ch_live_mail",{p_order_id:orderId,p_audience:audience});
+  if (claim.error) throw new Error("Mail claim failed");
+  if (claim.data === "sent") return;
+  if (claim.data !== "claimed") throw new Error("Mail delivery already in progress; retry");
+  try {
+    await action();
+  } catch {
+    await db.rpc("finish_ch_live_mail",{p_order_id:orderId,p_audience:audience,p_sent:false});
+    throw new Error("CH confirmation email delivery failed");
+  }
+  const completed = await db.rpc("finish_ch_live_mail",{
+    p_order_id:orderId,p_audience:audience,p_sent:true,
+  });
+  if (completed.error || completed.data !== true) throw new Error("Mail confirmation storage failed");
+}
+
+export async function fulfillChLiveOrder(orderId: string) {
+  const db = chLiveDb();
+  const {data:order,error:orderError} = await db.from("service_orders").select(
+    "id,order_number,market,currency,total_cents,plan_key,payment_status,interface_language,document_language,cover_letter_languages,customer_id,stripe_session_id"
+  ).eq("id",orderId).maybeSingle();
+  if (orderError || !order || order.market !== "CH" || order.payment_status !== "paid" ||
+      order.currency !== "CHF" || !String(order.stripe_session_id).startsWith("cs_live_")) {
+    throw new Error("Paid CH order not verified");
+  }
+  const customerResult = await db.from("customers").select("first_name,last_name,email").eq("id",order.customer_id).maybeSingle();
+  if (customerResult.error || !customerResult.data?.email) throw new Error("Order customer unavailable");
+  const customer = customerResult.data;
+  const lang = order.interface_language === "en" ? "en" : "de";
+  const generator = order.plan_key === "generatorProfessional";
+  const code = generator ? generateAccessCode() : null;
+  const expiry = generator ? new Date(Date.now() + 3*24*60*60*1000).toISOString() : null;
+  const prepared = await db.rpc("prepare_ch_live_fulfillment",{
+    p_order_id:orderId,p_access_code:code,p_code_hash:code ? hashAccessCode(code) : null,p_expires_at:expiry,
+  });
+  if (prepared.error || !prepared.data || typeof prepared.data !== "object") throw new Error("Order fulfillment failed");
+  const accessCode = typeof prepared.data.accessCode === "string" ? prepared.data.accessCode : null;
+  const expiresAt = typeof prepared.data.expiresAt === "string" ? prepared.data.expiresAt : null;
+  if (generator && (!accessCode || !expiresAt)) throw new Error("Generator access not prepared");
+
+  const items = await db.from("order_items").select("product_key,quantity,total_cents").eq("order_id",orderId);
+  if (items.error || !items.data?.length) throw new Error("Order items unavailable");
+  const name = [customer.first_name,customer.last_name].filter(Boolean).join(" ");
+  const orderLabel = label(order.plan_key,lang);
+  const prices = items.data.map(item => `- ${label(item.product_key,lang)} × ${item.quantity}: ${formatMarketPrice("CH",item.total_cents)}`).join("\n");
+  const total = formatMarketPrice("CH",order.total_cents);
+  const recipient = process.env.CONTACT_TO;
+  if (!recipient) throw new Error("Internal mail recipient missing");
+  const dateLabel = expiresAt ? new Intl.DateTimeFormat(lang === "de" ? "de-CH" : "en-CH",{
+    dateStyle:"long",timeStyle:"short",timeZone:"Europe/Zurich",
+  }).format(new Date(expiresAt)) : "";
+  const generatorText = accessCode
+    ? (lang === "de" ? `\nIhr persönlicher Zugangscode: ${accessCode}\nGültig bis: ${dateLabel}\nhttps://www.elitecv.ch/cv-generator\n`
+      : `\nYour personal access code: ${accessCode}\nValid until: ${dateLabel}\nhttps://www.elitecv.ch/cv-generator\n`)
+    : "";
+  const languages = (order.cover_letter_languages ?? []).join(", ");
+  await sendOnce(orderId,"customer",() => sendMail({
+    to:customer.email,
+    subject:lang === "de" ? `EliteCV – Bestellung Nr. ${order.order_number} bestätigt`
+      : `EliteCV – order no. ${order.order_number} confirmed`,
+    text:lang === "de" ? `Guten Tag ${name}\n\nVielen Dank für Ihre Bestellung. Ihre Zahlung wurde bestätigt.\n\nBestellung Nr. ${order.order_number}\n${orderLabel}\n${prices}\n\nGesamtbetrag: ${total}\nDokumentsprache: ${order.document_language.toUpperCase()}${languages ? "\nMotivationsschreiben: "+languages.toUpperCase() : ""}\n${generatorText}\nFreundliche Grüsse\nEliteCV\nwww.elitecv.ch`
+      : `Hello ${name}\n\nThank you for your order. Your payment has been confirmed.\n\nOrder no. ${order.order_number}\n${orderLabel}\n${prices}\n\nTotal: ${total}\nDocument language: ${order.document_language.toUpperCase()}${languages ? "\nCover letter: "+languages.toUpperCase() : ""}\n${generatorText}\nKind regards\nEliteCV\nwww.elitecv.ch`,
+  }));
+
+  const docs = await db.from("order_documents").select("id",{count:"exact",head:true}).eq("order_id",orderId);
+  if (docs.error) throw new Error("Document count unavailable");
+  const detailResult = await db.from("ch_live_order_details").select("details").eq("order_id",orderId).maybeSingle();
+  if (detailResult.error || !detailResult.data) throw new Error("Order details not available");
+  const details = detailResult.data.details as Record<string,unknown>;
+  const detailText = Object.entries(details).filter(([,v]) => typeof v === "string" && v).map(([k,v]) => `${k}: ${v}`).join("\n\n");
+  await sendOnce(orderId,"internal",() => sendMail({
+    to:recipient,replyTo:customer.email,
+    subject:`Neue bezahlte CH-Bestellung Nr. ${order.order_number}`,
+    text:`Bestellung Nr. ${order.order_number}\nKunde: ${name}\nE-Mail: ${customer.email}\nMarkt: CH\n${orderLabel}\n${prices}\nGesamtbetrag: ${total}\nDokumentsprache: ${order.document_language.toUpperCase()}\nMotivationsschreiben: ${languages || "-"}\nDokumente im privaten Speicher: ${docs.count ?? 0}\n\nAuftragsangaben:\n${detailText || "-"}\n\nInterne Auftrags-ID: ${orderId}\nPrivate Dokumente unter dem Auftragsordner ${orderId} im Bucket elitecv-order-documents.\nStripe-Referenz: ${order.stripe_session_id}`,
+  }));
+}

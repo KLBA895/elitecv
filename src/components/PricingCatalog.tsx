@@ -6,7 +6,7 @@ import { FaFileAlt, FaLinkedin } from "react-icons/fa";
 import OrderConfigurator from "./OrderConfigurator";
 import { type Market, type Language, MARKETS } from "../lib/markets";
 import { getPriceCents } from "../lib/pricing";
-import { PRODUCTS, type PlanKey } from "../lib/products";
+import { getProductForMarket, type PlanKey } from "../lib/products";
 import { formatMarketPrice } from "../lib/order-pricing";
 
 interface PricingCatalogProps {
@@ -14,6 +14,7 @@ interface PricingCatalogProps {
   language: Language;
   selectedPlan: PlanKey | null;
   onSelectPlan: (plan: PlanKey | null) => void;
+  liveCheckout?: boolean;
 }
 
 type GroupId = "generator" | "cv" | "linkedin" | "interview";
@@ -74,6 +75,7 @@ export function PricingCatalog({
   language,
   selectedPlan,
   onSelectPlan,
+  liveCheckout = false,
 }: PricingCatalogProps) {
   const de = language === "de";
   const [activeGroup, setActiveGroup] = useState<GroupId | null>(
@@ -128,7 +130,8 @@ export function PricingCatalog({
             <h3 className="mb-5 text-2xl font-semibold">{group.title[language]}</h3>
             <div className={`grid gap-5 sm:grid-cols-2 ${group.keys.length > 2 ? "xl:grid-cols-4" : ""}`}>
               {group.keys.map((key) => {
-                const item = PRODUCTS[key];
+                const item = getProductForMarket(market, key);
+                const blocked = market === "CH" && liveCheckout && key === "generatorExecutive";
                 const active = selectedPlan === key;
                 const generator = key === "generatorProfessional" || key === "generatorExecutive";
 
@@ -166,10 +169,11 @@ export function PricingCatalog({
                     <button
                       type="button"
                       aria-pressed={active}
-                      onClick={() => onSelectPlan(key)}
+                      disabled={blocked}
+                      onClick={() => !blocked && onSelectPlan(key)}
                       className={`mt-5 rounded-xl px-4 py-3 text-sm font-semibold transition ${active ? "bg-[#0A1F44] text-white" : "border border-[#C9A95A] hover:bg-[#FFFCF5]"}`}
                     >
-                      {active ? (de ? "Ausgewählt" : "Selected") : (de ? "Leistung auswählen" : "Select service")}
+                      {blocked ? (de ? "Noch nicht verfügbar" : "Not available yet") : active ? (de ? "Ausgewählt" : "Selected") : (de ? "Leistung auswählen" : "Select service")}
                     </button>
                   </article>
                 );
@@ -235,7 +239,7 @@ export function PricingPreview() {
           <p className="rounded-xl border border-[#C9A95A]/40 bg-[#FFFCF5] p-4">
             {MARKETS[market].domain}
             {selectedPlan && (
-              <> · {PRODUCTS[selectedPlan].name[language]} · <strong>{formatMarketPrice(market, getPriceCents(market, selectedPlan))}</strong></>
+              <> · {getProductForMarket(market, selectedPlan).name[language]} · <strong>{formatMarketPrice(market, getPriceCents(market, selectedPlan))}</strong></>
             )}
           </p>
         </header>

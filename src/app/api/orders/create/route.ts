@@ -28,6 +28,14 @@ export async function POST(request: NextRequest) {
     return reply({ success: false, error: "Unbekannter Markt." }, 400);
   }
 
+  // ELITECV_CH_PRODUCTION_GUARD_V1
+  if (config.market === "CH" && (
+      process.env.VERCEL_ENV !== "production" ||
+      process.env.ELITECV_CH_CHECKOUT_MODE !== "live"
+    )) {
+    return reply({ success: false, error: "CH checkout is not released." }, 503);
+  }
+
   const origin = request.headers.get("origin");
   let originMarket = null;
 
@@ -78,7 +86,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const raw = await request.text();
-    if (raw.length > 16384) {
+    if (raw.length > (config.market === "CH" ? 65536 : 16384)) {
       return reply({ success: false, error: "Anfrage zu gross." }, 413);
     }
 
@@ -92,7 +100,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (Object.keys(body).some(
-    key => !["customer", "selection", "idempotencyKey"].includes(key)
+    key => !(config.market === "CH" ? ["customer","selection","idempotencyKey","details","uploadCount","stage"] : ["customer","selection","idempotencyKey"]).includes(key)
   )) {
     return reply({ success: false, error: "Nicht erlaubte Felder." }, 400);
   }
@@ -108,6 +116,11 @@ export async function POST(request: NextRequest) {
   try {
     const prepared = prepareStripeOrder(config.market, body.selection);
     const { quote, lineItems } = prepared;
+    const ch = config.market === "CH" ? await import("@/lib/ch-live") : null;
+    if (ch && (quote.plan === "generatorExecutive" || !["prepare","checkout"].includes(String(body.stage)))) {
+      return reply({success:false,error:"CH order unavailable."},409);
+    }
+    const chDetails = ch ? ch.normalizeChOrderDetails(body.details, body.uploadCount, quote) : null;
 
     if (quote.totalCents <= 0 || quote.totalCents > 100000000) {
       return reply({ success: false, error: "Ungültiger Betrag." }, 400);
@@ -120,6 +133,13 @@ export async function POST(request: NextRequest) {
       body.idempotencyKey
     );
 
+    if (ch && chDetails) {
+      if (body.stage === "prepare") {
+        await ch.persistChOrderDetails(order.orderId,chDetails);
+        return reply({success:true,orderNumber:order.orderNumber,accessToken:order.accessToken,currency:quote.currency,totalCents:quote.totalCents});
+      }
+      await ch.verifyChOrderDocuments(order.orderId,chDetails);
+    }
     const customer = body.customer as {
       firstName: string;
       lastName: string;

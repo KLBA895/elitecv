@@ -84,6 +84,62 @@ async function loadPaymentPageData(
     };
   }
 
+  // ELITECV_CH_SERVICE_SUCCESS_V1
+  if (session.metadata?.elitecv_mode === "dach-production" &&
+      session.metadata.market === "CH") {
+    const english = session.metadata.interface_language === "en";
+    const pending: PaymentPageData = {
+      kind: "pending",
+      title: english ? "Payment is being confirmed" : "Zahlung wird bestätigt",
+      text: english
+        ? "Your order is being processed. Please reload this page shortly."
+        : "Ihre Bestellung wird verarbeitet. Bitte laden Sie die Seite in einigen Augenblicken erneut.",
+    };
+
+    if (!session.livemode || !session.id.startsWith("cs_live_") ||
+        session.currency !== "chf" || session.mode !== "payment") {
+      return pending;
+    }
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const { data, error } = await supabaseAdmin
+        .from("service_orders")
+        .select("id,order_number,payment_status,total_cents,currency")
+        .eq("stripe_session_id", sessionId)
+        .eq("market", "CH")
+        .maybeSingle();
+      if (error) throw error;
+
+      if (data && data.payment_status === "paid" &&
+          data.currency === "CHF" && data.total_cents === session.amount_total &&
+          data.id === session.metadata.order_id &&
+          data.id === session.client_reference_id &&
+          String(data.order_number) === session.metadata.order_number) {
+        if (session.metadata.plan === "generatorProfessional" && session.metadata.catalog_version === "ch-2027-v2") {
+          const {chLiveDb} = await import("@/lib/ch-live");
+          const {data:entitlement,error:entitlementError} = await chLiveDb()
+            .from("ch_live_order_fulfillments").select("access_code,expires_at")
+            .eq("order_id",data.id).maybeSingle();
+          if (entitlementError) throw entitlementError;
+          if (!entitlement?.access_code) return pending;
+          return {kind:"generator",order:{customer_name:null,customer_email:null,package:"generatorProfessional",access_code:entitlement.access_code},
+            expiryText:formatExpiryDate(entitlement.expires_at),packageLabel:"EliteCV Professional Generator"};
+        }
+        return {
+          kind: "standard",
+          title: english ? "Payment successful" : "Zahlung erfolgreich",
+          text: english
+            ? `Your payment for order ${data.order_number} has been confirmed. Thank you for your order.`
+            : `Ihre Zahlung für Bestellung Nr. ${data.order_number} wurde bestätigt. Vielen Dank für Ihre Bestellung.`,
+        };
+      }
+
+      if (attempt < 4) await wait(800);
+    }
+
+    return pending;
+  }
+
   let order: PaymentOrder | null = null;
 
   for (let attempt = 0; attempt < 5; attempt += 1) {

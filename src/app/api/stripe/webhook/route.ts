@@ -178,6 +178,10 @@ export async function POST(req: NextRequest) {
         throw new Error("DACH payment confirmation failed.");
       }
 
+      if (market === "CH" && catalogVersion === "ch-2027-v2") {
+        const {fulfillChLiveOrder} = await import("@/lib/ch-live-fulfillment");
+        await fulfillChLiveOrder(orderId);
+      }
       console.log("[EliteCV] DACH payment confirmed:", orderId);
 
       return NextResponse.json({ received: true, dach: true });

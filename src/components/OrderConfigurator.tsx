@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FaFileAlt, FaLinkedin, FaUpload, FaTimes } from "react-icons/fa";
 import { MARKETS, type Market, type Language } from "../lib/markets";
 import { MARKET_TERMS } from "../lib/market-content";
-import { ORDER_CATALOG_VERSION, type OrderSelection } from "../lib/order-request";
+import { getOrderCatalogVersion, type OrderSelection } from "../lib/order-request";
 import { createPreviewOrder } from "../lib/admin-preview-store";
 import { getPriceCents } from "../lib/pricing";
 import {
   PRODUCTS,
-  INCLUDED_ADDONS,
+  getIncludedAddons,
+  getProductForMarket,
   getAvailableAddons,
   type PlanKey,
   type AddonKey,
@@ -29,6 +30,7 @@ interface Props {
   market: Market;
   language: Language;
   plan: PlanKey;
+  liveCheckout?: boolean;
 }
 
 const field =
@@ -54,11 +56,12 @@ const interviewPlans: PlanKey[] = [
   "interviewBundle",
 ];
 
-export default function OrderConfigurator({ market, language, plan }: Props) {
+export default function OrderConfigurator({ market, language, plan, liveCheckout = false }: Props) {
   const de = language === "de";
   const tr = (german: string, english: string) => de ? german : english;
   const [documentLanguage, setDocumentLanguage] = useState<Language>("de");
-  const [letter, setLetter] = useState<LetterOption>("none");
+  const chPremium = market === "CH" && plan === "premium";
+  const [letter, setLetter] = useState<LetterOption>(chPremium ? "coverLetterSingle" : "none");
   const [letterLanguage, setLetterLanguage] = useState<Language>("de");
   const [options, setOptions] = useState<AddonKey[]>([]);
   const [referenceCount, setReferenceCount] = useState("1");
@@ -80,10 +83,10 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
   const isInterview = interviewPlans.includes(plan);
   const isGenerator =
     plan === "generatorProfessional" || plan === "generatorExecutive";
-  const bilingualCv = plan === "premium" || plan === "elite";
+  const bilingualCv = (plan === "premium" && !chPremium) || plan === "elite";
   const terms = MARKET_TERMS[market][language];
 
-  const available = getAvailableAddons(plan);
+  const available = getAvailableAddons(plan, market);
   const addons = options.filter((key) => available.includes(key));
 
   if (letter !== "none" && available.includes(letter)) {
@@ -93,7 +96,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
   const needsApplication = isInterview || letter !== "none";
   const specificJob = isInterview || jobMode === "specific";
   const effectivePayment: PaymentChannel =
-    market === "CH" ? payment : "stripe";
+    market === "CH" && !liveCheckout ? payment : "stripe";
 
   const input: OrderPricingInput = {
     market,
@@ -113,7 +116,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
   }
 
   const price = (key: Parameters<typeof getPriceCents>[1]) =>
-    formatMarketPrice(market, getPriceCents(market, key));
+    formatMarketPrice(market, chPremium && key === "coverLetterSingle" ? 0 : chPremium && key === "coverLetterBilingual" ? 5900 : getPriceCents(market, key));
 
   const selection: OrderSelection = {
     plan,
@@ -142,7 +145,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
   }
 
   function priceLabel(key: Parameters<typeof getPriceCents>[1]) {
-    return key === "referenceAnalysis" ? terms.referenceAnalysisName : PRODUCTS[key].name[language];
+    return key === "referenceAnalysis" ? terms.referenceAnalysisName : getProductForMarket(market, key).name[language];
   }
 
   function toggleAddon(key: AddonKey) {
@@ -242,9 +245,31 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
         file instanceof File && file.size > 0
       );
       if (!hasCv) {
-        setError(tr("Bitte für den Interview-Test mindestens eine CV-Testdatei auswählen.", "Please select at least one sample CV file for the interview test."));
+        setError(tr("Bitte mindestens eine CV-Datei auswählen.", "Please select at least one CV file."));
         return;
       }
+    }
+
+    const liveFiles: {file: File; kind: "customer_upload" | "job_advertisement"}[] =
+      selectedFiles.map(file => ({file,kind:"customer_upload"}));
+    const jobFile = data.get("jobFile");
+    if (needsApplication && specificJob && jobSource === "upload" && jobFile instanceof File && jobFile.size > 0) {
+      liveFiles.push({file:jobFile,kind:"job_advertisement"});
+    }
+    const details = {
+      applicationType: needsApplication ? (specificJob ? "specific" : "initiative") : "",
+      jobSource: needsApplication && specificJob ? jobSource : "",
+      company: value("company"), targetRole: value("targetRole"),
+      companyWebsite: value("companyWebsite"), jobText: value("jobText"),
+      jobLink: value("jobLink"), linkedinUrl: value("linkedinUrl"),
+      interviewDate: value("interviewDate"), message: value("message"),
+      acceptedTerms: data.get("acceptTerms") === "on",
+    };
+    if (liveCheckout && (!details.acceptedTerms || liveFiles.length > 10 ||
+        liveFiles.some(x => x.file.size > 10485760 || x.file.size < 1) ||
+        liveFiles.reduce((sum,x) => sum+x.file.size,0) > 31457280)) {
+      setError(tr("Bitte bestätigen Sie die Bedingungen und beachten Sie das Dateilimit (10 Dateien, 10 MB je Datei, 30 MB gesamt).", "Please accept the terms and respect the upload limits (10 files, 10 MB each, 30 MB total)."));
+      return;
     }
 
     const controller = new AbortController();
@@ -282,7 +307,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
         confirmed.plan === quote.plan &&
         confirmed.documentLanguage === quote.documentLanguage &&
         confirmed.interfaceLanguage === language &&
-        confirmed.catalogVersion === ORDER_CATALOG_VERSION &&
+        confirmed.catalogVersion === getOrderCatalogVersion(market) &&
         confirmed.paymentChannel === quote.paymentChannel &&
         confirmed.referenceCount === quote.referenceCount &&
         confirmed.subtotalCents === quote.subtotalCents &&
@@ -299,49 +324,63 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
         return;
       }
 
-      // ELITECV_CH_CHECKOUT_ROUTING_V3
+      // ELITECV_CH_CHECKOUT_ROUTING_V4
       const isPreviewHost = window.location.hostname.endsWith(".vercel.app");
-      if (market === "CH" && effectivePayment === "stripe" &&
-          (isPreviewHost || process.env.NODE_ENV !== "development")) {
-        // Keep the same attempt ID when a preview request is retried.
-        let idempotencyKey: string;
+      if (market === "CH" && effectivePayment === "stripe" && (isPreviewHost || liveCheckout)) {
+        const attemptKey = isPreviewHost ? selectionKey : JSON.stringify([
+          selectionKey, firstName, lastName, email, details, liveFiles.map(x => [fileKey(x.file),x.kind]),
+        ]);
+        const previous = previewAttemptRef.current;
+        const attempt = previous && previous.selection === attemptKey
+          ? previous : {selection:attemptKey,id:crypto.randomUUID()};
+        previewAttemptRef.current = attempt;
+        const idempotencyKey = attempt.id;
+        const post = async (path: string, body: unknown) => {
+          const response = await fetch(path,{
+            method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",
+            cache:"no-store",signal:controller.signal,body:JSON.stringify(body),
+          });
+          const result = await response.json();
+          if (!response.ok || result.success !== true) throw new Error("Request failed");
+          return result;
+        };
+        let checkout;
         if (isPreviewHost) {
-          const previous = previewAttemptRef.current;
-          const attempt = previous && previous.selection === selectionKey
-            ? previous : { selection: selectionKey, id: crypto.randomUUID() };
-          previewAttemptRef.current = attempt;
-          idempotencyKey = attempt.id;
+          checkout = await post("/api/orders/ch-preview",{selection,idempotencyKey});
+          if (checkout.mode !== "sandbox-only") throw new Error("Invalid sandbox");
         } else {
-          idempotencyKey = crypto.randomUUID();
-        }
-        const response = await fetch(
-          isPreviewHost ? "/api/orders/ch-preview" : "/api/orders/create",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            cache: "no-store",
-            signal: controller.signal,
-            body: JSON.stringify(isPreviewHost
-              ? { selection, idempotencyKey }
-              : { customer: { firstName, lastName, email }, selection, idempotencyKey }),
+          const orderBody = {customer:{firstName,lastName,email},selection,idempotencyKey,details,uploadCount:liveFiles.length};
+          const draft = await post("/api/orders/create",{...orderBody,stage:"prepare"});
+          if (draft.currency !== "CHF" || draft.totalCents !== confirmed.totalCents ||
+              typeof draft.accessToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(draft.accessToken)) {
+            throw new Error("Draft verification failed");
           }
-        );
-        const checkout = await response.json();
-        if (controller.signal.aborted || requestRef.current !== controller) return;
-        if (!response.ok || checkout.success !== true ||
-            checkout.currency !== "CHF" || checkout.totalCents !== confirmed.totalCents ||
-            typeof checkout.checkoutUrl !== "string" ||
-            (isPreviewHost && checkout.mode !== "sandbox-only")) {
-          const code = typeof checkout.code === "string" && /^[a-z-]{1,40}$/.test(checkout.code)
-            ? ` (${checkout.code})` : "";
-          setError(tr("Checkout konnte nicht geöffnet werden" + code + ".",
-            "Checkout could not be opened" + code + "."));
-          return;
+          if (liveFiles.length) {
+            const files = liveFiles.map(x => ({name:x.file.name,size:x.file.size,kind:x.kind}));
+            const tickets = await post("/api/orders/ch-documents",{action:"prepare",token:draft.accessToken,files});
+            if (!Array.isArray(tickets.files) || tickets.files.length !== liveFiles.length) throw new Error("Invalid upload tickets");
+            for (let i=0;i<liveFiles.length;i++) {
+              const ticket = tickets.files[i];
+              if (ticket.slot !== i || typeof ticket.mime !== "string") throw new Error("Invalid upload ticket");
+              if (ticket.uploaded === true) continue;
+              const url = new URL(ticket.url);
+              if (url.origin !== "https://ultlqjpjqnwkdqnvbfef.supabase.co" ||
+                  url.username || url.password || !url.pathname.startsWith("/storage/v1/object/upload/sign/elitecv-order-documents/") ||
+                  !url.searchParams.has("token")) throw new Error("Invalid storage URL");
+              const upload = await fetch(url.href,{method:"PUT",body:liveFiles[i].file,
+                headers:{"Content-Type":ticket.mime},credentials:"omit",referrerPolicy:"no-referrer",signal:controller.signal});
+              if (!upload.ok) throw new Error("Document transfer failed");
+            }
+            const completed = await post("/api/orders/ch-documents",{action:"complete",token:draft.accessToken});
+            if (completed.uploadedCount !== liveFiles.length) throw new Error("Document verification failed");
+          }
+          checkout = await post("/api/orders/create",{...orderBody,stage:"checkout"});
         }
+        if (controller.signal.aborted || requestRef.current !== controller) return;
+        if (checkout.currency !== "CHF" || checkout.totalCents !== confirmed.totalCents ||
+            typeof checkout.checkoutUrl !== "string") throw new Error("Checkout verification failed");
         const checkoutUrl = new URL(checkout.checkoutUrl);
-        if (checkoutUrl.origin !== "https://checkout.stripe.com" ||
-            checkoutUrl.username || checkoutUrl.password) {
+        if (checkoutUrl.origin !== "https://checkout.stripe.com" || checkoutUrl.username || checkoutUrl.password) {
           throw new Error("Invalid Stripe checkout URL");
         }
         setVerifiedSelection(selectionKey);
@@ -441,7 +480,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
         {tr("Auftrag konfigurieren", "Configure your order")}
       </h2>
       <p className="mb-5 text-sm text-[#0A1F44]/70">
-        {tr("Lokaler Funktionstest. Bitte nur fiktive Angaben und Testdateien verwenden.", "Local functional test. Please use fictional details and sample files only.")}
+        {liveCheckout ? tr("Konfigurieren Sie Ihre Leistung. Ihre Unterlagen werden vor der Bezahlung privat übertragen.", "Configure your service. Your documents are transferred privately before payment.") : tr("Lokaler Funktionstest. Bitte nur fiktive Angaben und Testdateien verwenden.", "Local functional test. Please use fictional details and sample files only.")}
       </p>
 
       <form onSubmit={checkPreview} onChange={clearCheck}
@@ -451,7 +490,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
             <p className="text-xs font-semibold uppercase tracking-wider text-[#99772B]">
               {tr("Gewählte Leistung", "Selected service")}
             </p>
-            <h3 className="mt-2 text-xl font-semibold">{PRODUCTS[plan].name[language]}</h3>
+            <h3 className="mt-2 text-xl font-semibold">{getProductForMarket(market, plan).name[language]}</h3>
             <p className="mt-1 text-2xl font-bold">{price(plan)}</p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -487,13 +526,13 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
             <h3 className="mb-4 text-lg font-semibold">{tr("Motivationsschreiben", "Cover letter")}</h3>
             <fieldset className="space-y-3">
               <legend className="sr-only">{tr("Motivationsschreiben auswählen", "Choose cover letter")}</legend>
-              {(["none", "coverLetterSingle", "coverLetterBilingual"] as const).map((key) => (
+              {(["none", "coverLetterSingle", "coverLetterBilingual"] as const).filter(key => !chPremium || key !== "none").map((key) => (
                 <label key={key} className="flex cursor-pointer items-center gap-3 rounded-lg border border-[#0A1F44]/10 p-3 text-sm">
                   <input type="radio" name="coverLetter" checked={letter === key} onChange={() => setLetter(key)} className="accent-[#0A1F44]" />
                   <span className="flex-1">
                     {key === "none" ? tr("Ohne Motivationsschreiben", "No cover letter") : PRODUCTS[key].name[language]}
                   </span>
-                  {key !== "none" && <strong>{price(key)}</strong>}
+                  {key !== "none" && <strong>{chPremium && key === "coverLetterSingle" ? tr("Inklusive", "Included") : chPremium && key === "coverLetterBilingual" ? "+ " + price(key) : price(key)}</strong>}
                 </label>
               ))}
             </fieldset>
@@ -555,7 +594,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
 
           <div className={panel}>
             <h3 className="mb-4 text-lg font-semibold">{tr("Weitere Zusatzleistungen", "Additional services")}</h3>
-            {(INCLUDED_ADDONS[plan] ?? []).map((key) => (
+            {getIncludedAddons(plan, market).filter(key => !chPremium || key !== "coverLetterSingle").map((key) => (
               <p key={key} className="mb-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
                 ✓ {PRODUCTS[key].name[language]} – {tr("bereits enthalten", "already included")}
               </p>
@@ -681,7 +720,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
                 </p>
               )}
               <p className="mt-3 text-xs text-[#0A1F44]/60">
-                {tr("Lokaler Test: Nur Beispieldateien verwenden. Es werden keine Dateien übertragen.", "Local test: use sample files only. No files are transmitted.")}
+                {liveCheckout ? tr("Maximal 10 Dateien, 10 MB je Datei, 30 MB insgesamt. Dokumente bleiben im privaten Speicher.", "Maximum 10 files, 10 MB per file, 30 MB total. Documents remain in private storage.") : tr("Lokaler Test: Nur Beispieldateien verwenden. Es werden keine Dateien übertragen.", "Local test: use sample files only. No files are transmitted.")}
               </p>
             </div>
 
@@ -723,7 +762,7 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
               <input type="radio" name="payment" checked={effectivePayment === "stripe"} onChange={() => setPayment("stripe")} className="accent-[#0A1F44]" />
               Stripe Checkout
             </label>
-            {market === "CH" && (
+            {market === "CH" && !liveCheckout && (
               <label className="flex items-start gap-2 text-sm">
                 <input type="radio" name="payment" checked={effectivePayment === "directTwint"} onChange={() => setPayment("directTwint")} className="mt-1 accent-[#0A1F44]" />
                 <span>{tr("Direktes TWINT (manuell, ausserhalb von Stripe)", "Direct TWINT (manual, outside Stripe)")}</span>
@@ -758,13 +797,19 @@ export default function OrderConfigurator({ market, language, plan }: Props) {
             )}
           </div>
 
+          {liveCheckout && (
+            <label className="mb-4 flex items-start gap-2 text-sm">
+              <input type="checkbox" name="acceptTerms" required className="mt-1 accent-[#0A1F44]" />
+              <span>{tr("Ich akzeptiere die ", "I accept the ")}<a href="/agb" target="_blank" rel="noreferrer" className="underline">AGB</a>{tr(" und habe die ", " and have read the ")}<a href="/datenschutz" target="_blank" rel="noreferrer" className="underline">{tr("Datenschutzerklärung", "privacy policy")}</a>{tr(" zur Kenntnis genommen.", ".")}</span>
+            </label>
+          )}
           <button type="submit" disabled={!quote || checking || openingSandbox} className="w-full rounded-xl bg-[#0A1F44] px-4 py-3 font-semibold text-white disabled:opacity-50">
-            {checking ? tr("Serverpreis wird geprüft …", "Checking server price …") : tr("Testkonfiguration prüfen", "Check test configuration")}
+            {checking ? tr("Bestellung wird vorbereitet …", "Preparing order …") : liveCheckout ? tr("Weiter zur sicheren Zahlung", "Continue to secure payment") : tr("Testkonfiguration prüfen", "Check test configuration")}
           </button>
 
           {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           {notice && verifiedSelection === selectionKey && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-          <p className="mt-3 text-xs text-[#0A1F44]/65">{tr("In der Testvorschau werden nur die Leistungen und fiktive Bestelldaten übertragen. Keine echte Zahlung und keine Dokumente.", "Preview mode sends selected services and fictional order details only. No real payment or documents.")}</p>
+          <p className="mt-3 text-xs text-[#0A1F44]/65">{liveCheckout ? tr("Die Zahlung erfolgt über Stripe. Direktes TWINT ist auf Anfrage möglich.", "Payment is processed by Stripe. Direct TWINT is available on request.") : tr("In der Testvorschau werden nur die Leistungen und fiktive Bestelldaten übertragen. Keine echte Zahlung und keine Dokumente.", "Preview mode sends selected services and fictional order details only. No real payment or documents.")}</p>
           {process.env.NODE_ENV === "development" && verifiedSelection === selectionKey && quote && (
             <div className="mt-5 border-t border-[#0A1F44]/10 pt-4">
               {createdTestOrder?.selection === selectionKey ? (
