@@ -8,6 +8,7 @@ import { type Market, type Language, MARKETS } from "../lib/markets";
 import { getPriceCents } from "../lib/pricing";
 import { getProductForMarket, type PlanKey } from "../lib/products";
 import { formatMarketPrice } from "../lib/order-pricing";
+import { getProductForMarket as getEuProduct } from "../lib/eu-preview-products";
 
 interface PricingCatalogProps {
   market: Market;
@@ -15,6 +16,7 @@ interface PricingCatalogProps {
   selectedPlan: PlanKey | null;
   onSelectPlan: (plan: PlanKey | null) => void;
   liveCheckout?: boolean;
+  euCheckout?: boolean;
 }
 
 type GroupId = "generator" | "cv" | "linkedin" | "interview";
@@ -76,6 +78,7 @@ export function PricingCatalog({
   selectedPlan,
   onSelectPlan,
   liveCheckout = false,
+  euCheckout = false,
 }: PricingCatalogProps) {
   const de = language === "de";
   const [activeGroup, setActiveGroup] = useState<GroupId | null>(
@@ -130,8 +133,8 @@ export function PricingCatalog({
             <h3 className="mb-5 text-2xl font-semibold">{group.title[language]}</h3>
             <div className={`grid gap-5 sm:grid-cols-2 ${group.keys.length > 2 ? "xl:grid-cols-4" : ""}`}>
               {group.keys.map((key) => {
-                const item = getProductForMarket(market, key);
-                const blocked = market === "CH" && liveCheckout && key === "generatorExecutive";
+                const item = euCheckout && market !== "CH" ? getEuProduct(market, key) : getProductForMarket(market, key);
+                const blocked = (euCheckout || (market === "CH" && liveCheckout)) && key === "generatorExecutive";
                 const active = selectedPlan === key;
                 const generator = key === "generatorProfessional" || key === "generatorExecutive";
 

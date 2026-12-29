@@ -182,6 +182,10 @@ export async function POST(req: NextRequest) {
         const {fulfillChLiveOrder} = await import("@/lib/ch-live-fulfillment");
         await fulfillChLiveOrder(orderId);
       }
+      if ((market === "DE" || market === "AT") && catalogVersion === "eu-2027-v2") {
+        const {fulfillEuLiveOrder} = await import("@/lib/eu-live-fulfillment");
+        await fulfillEuLiveOrder(orderId);
+      }
       console.log("[EliteCV] DACH payment confirmed:", orderId);
 
       return NextResponse.json({ received: true, dach: true });

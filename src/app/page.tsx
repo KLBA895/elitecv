@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import EliteCVHome from "../components/EliteCVHome";
+import EuPreviewHome from "../components/EuPreviewHome";
+import { getEuLiveMarket } from "../lib/eu-live-guard";
 import { getMarketFromHost, MARKETS, type Language } from "../lib/markets";
 import { getMarketHomeCopy } from "../lib/market-content";
 import { resolveRequestMarket } from "../lib/market-request";
@@ -62,6 +64,7 @@ export async function generateMetadata({
   const canonical = `${config.baseUrl}/`;
   const title = copy.seoTitle;
   const description = copy.seoDescription;
+  const euLive = Boolean(getEuLiveMarket(await headers()));
 
   return {
     title: { absolute: title },
@@ -70,9 +73,9 @@ export async function generateMetadata({
     // Development and non-live domains must not be indexed. hreflang is
     // intentionally deferred until every advertised market page is live.
     robots: {
-      index: false,
-      follow: false,
-      googleBot: { index: false, follow: false },
+      index: euLive,
+      follow: euLive,
+      googleBot: { index: euLive, follow: euLive },
     },
     openGraph: {
       title,
@@ -102,6 +105,9 @@ export default async function HomePage({
     await resolveHomeContext(searchParams);
 
 
+  if (getEuLiveMarket(await headers()) && (displayMarket === "DE" || displayMarket === "AT")) {
+    return <EuPreviewHome key={displayMarket+":"+initialLanguage} initialMarket={displayMarket} initialLanguage={initialLanguage} allowMarketSelection={false}/>;
+  }
   return (
     <EliteCVHome
       key={`${displayMarket}:${allowMarketSelection}:${initialLanguage}`}

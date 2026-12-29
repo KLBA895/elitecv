@@ -7,6 +7,8 @@ import { MARKET_TERMS } from "../lib/market-content";
 import { getOrderCatalogVersion, type OrderSelection } from "../lib/order-request";
 import { createPreviewOrder } from "../lib/admin-preview-store";
 import { getPriceCents } from "../lib/pricing";
+import { calculateOrderPrice as calculateEuPrice } from "../lib/eu-preview-pricing";
+import { getProductForMarket as getEuProduct, getAvailableAddons as getEuAddons, getIncludedAddons as getEuIncluded, EU_PREMIUM_SECOND_LETTER_CENTS } from "../lib/eu-preview-products";
 import {
   PRODUCTS,
   getIncludedAddons,
@@ -31,6 +33,7 @@ interface Props {
   language: Language;
   plan: PlanKey;
   liveCheckout?: boolean;
+  euCheckout?: boolean;
 }
 
 const field =
@@ -56,11 +59,19 @@ const interviewPlans: PlanKey[] = [
   "interviewBundle",
 ];
 
-export default function OrderConfigurator({ market, language, plan, liveCheckout = false }: Props) {
+export default function OrderConfigurator({ market, language, plan, liveCheckout = false, euCheckout = false }: Props) {
+  const eu = euCheckout && (market === "DE" || market === "AT");
+  const productFor = eu ? getEuProduct : getProductForMarket;
+  const includedFor = eu ? getEuIncluded : getIncludedAddons;
+  const availableFor = eu ? getEuAddons : getAvailableAddons;
+  const catalogVersion = eu ? (liveCheckout ? "eu-2027-v2" : "eu-preview-2027-v2") : getOrderCatalogVersion(market);
+  const quoteEndpoint = eu ? (liveCheckout ? "/api/orders/eu-quote" : "/api/orders/eu-preview-quote") : "/api/order-quote";
+  const createEndpoint = eu ? "/api/orders/eu-create" : "/api/orders/create";
+  const documentsEndpoint = eu ? "/api/orders/eu-documents" : "/api/orders/ch-documents";
   const de = language === "de";
   const tr = (german: string, english: string) => de ? german : english;
   const [documentLanguage, setDocumentLanguage] = useState<Language>("de");
-  const chPremium = market === "CH" && plan === "premium";
+  const chPremium = (market === "CH" || eu) && plan === "premium";
   const [letter, setLetter] = useState<LetterOption>(chPremium ? "coverLetterSingle" : "none");
   const [letterLanguage, setLetterLanguage] = useState<Language>("de");
   const [options, setOptions] = useState<AddonKey[]>([]);
@@ -86,7 +97,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
   const bilingualCv = (plan === "premium" && !chPremium) || plan === "elite";
   const terms = MARKET_TERMS[market][language];
 
-  const available = getAvailableAddons(plan, market);
+  const available = availableFor(plan, market);
   const addons = options.filter((key) => available.includes(key));
 
   if (letter !== "none" && available.includes(letter)) {
@@ -110,13 +121,13 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
 
   let quote: ReturnType<typeof calculateOrderPrice> | null = null;
   try {
-    quote = calculateOrderPrice(input);
+    quote = eu ? calculateEuPrice(input) : calculateOrderPrice(input);
   } catch {
     // Ein unvollständiges Mengenfeld darf die Vorschau nicht zum Absturz bringen.
   }
 
   const price = (key: Parameters<typeof getPriceCents>[1]) =>
-    formatMarketPrice(market, chPremium && key === "coverLetterSingle" ? 0 : chPremium && key === "coverLetterBilingual" ? 5900 : getPriceCents(market, key));
+    formatMarketPrice(market, chPremium && key === "coverLetterSingle" ? 0 : chPremium && key === "coverLetterBilingual" ? (eu ? EU_PREMIUM_SECOND_LETTER_CENTS : 5900) : getPriceCents(market, key));
 
   const selection: OrderSelection = {
     plan,
@@ -145,7 +156,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
   }
 
   function priceLabel(key: Parameters<typeof getPriceCents>[1]) {
-    return key === "referenceAnalysis" ? terms.referenceAnalysisName : getProductForMarket(market, key).name[language];
+    return key === "referenceAnalysis" ? terms.referenceAnalysisName : productFor(market, key).name[language];
   }
 
   function toggleAddon(key: AddonKey) {
@@ -279,7 +290,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
     try {
       // Only send non-personal service options; never send the FormData or files.
       const response = await fetch(
-        `/api/order-quote?host=${encodeURIComponent(MARKETS[market].domain)}`,
+        `${quoteEndpoint}?host=${encodeURIComponent(MARKETS[market].domain)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -307,7 +318,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
         confirmed.plan === quote.plan &&
         confirmed.documentLanguage === quote.documentLanguage &&
         confirmed.interfaceLanguage === language &&
-        confirmed.catalogVersion === getOrderCatalogVersion(market) &&
+        confirmed.catalogVersion === catalogVersion &&
         confirmed.paymentChannel === quote.paymentChannel &&
         confirmed.referenceCount === quote.referenceCount &&
         confirmed.subtotalCents === quote.subtotalCents &&
@@ -326,7 +337,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
 
       // ELITECV_CH_CHECKOUT_ROUTING_V4
       const isPreviewHost = window.location.hostname.endsWith(".vercel.app");
-      if (market === "CH" && effectivePayment === "stripe" && (isPreviewHost || liveCheckout)) {
+      if (effectivePayment === "stripe" && ((market === "CH" && (isPreviewHost || liveCheckout)) || (eu && liveCheckout && !isPreviewHost))) {
         const attemptKey = isPreviewHost ? selectionKey : JSON.stringify([
           selectionKey, firstName, lastName, email, details, liveFiles.map(x => [fileKey(x.file),x.kind]),
         ]);
@@ -350,14 +361,14 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
           if (checkout.mode !== "sandbox-only") throw new Error("Invalid sandbox");
         } else {
           const orderBody = {customer:{firstName,lastName,email},selection,idempotencyKey,details,uploadCount:liveFiles.length};
-          const draft = await post("/api/orders/create",{...orderBody,stage:"prepare"});
-          if (draft.currency !== "CHF" || draft.totalCents !== confirmed.totalCents ||
+          const draft = await post(createEndpoint,{...orderBody,stage:"prepare"});
+          if (draft.currency !== MARKETS[market].currency || draft.totalCents !== confirmed.totalCents ||
               typeof draft.accessToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(draft.accessToken)) {
             throw new Error("Draft verification failed");
           }
           if (liveFiles.length) {
             const files = liveFiles.map(x => ({name:x.file.name,size:x.file.size,kind:x.kind}));
-            const tickets = await post("/api/orders/ch-documents",{action:"prepare",token:draft.accessToken,files});
+            const tickets = await post(documentsEndpoint,{action:"prepare",token:draft.accessToken,files});
             if (!Array.isArray(tickets.files) || tickets.files.length !== liveFiles.length) throw new Error("Invalid upload tickets");
             for (let i=0;i<liveFiles.length;i++) {
               const ticket = tickets.files[i];
@@ -371,13 +382,13 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
                 headers:{"Content-Type":ticket.mime},credentials:"omit",referrerPolicy:"no-referrer",signal:controller.signal});
               if (!upload.ok) throw new Error("Document transfer failed");
             }
-            const completed = await post("/api/orders/ch-documents",{action:"complete",token:draft.accessToken});
+            const completed = await post(documentsEndpoint,{action:"complete",token:draft.accessToken});
             if (completed.uploadedCount !== liveFiles.length) throw new Error("Document verification failed");
           }
-          checkout = await post("/api/orders/create",{...orderBody,stage:"checkout"});
+          checkout = await post(createEndpoint,{...orderBody,stage:"checkout"});
         }
         if (controller.signal.aborted || requestRef.current !== controller) return;
-        if (checkout.currency !== "CHF" || checkout.totalCents !== confirmed.totalCents ||
+        if (checkout.currency !== MARKETS[market].currency || checkout.totalCents !== confirmed.totalCents ||
             typeof checkout.checkoutUrl !== "string") throw new Error("Checkout verification failed");
         const checkoutUrl = new URL(checkout.checkoutUrl);
         if (checkoutUrl.origin !== "https://checkout.stripe.com" || checkoutUrl.username || checkoutUrl.password) {
@@ -428,11 +439,11 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
     try {
       // Never send the form, customer details, job text or files to Stripe.
       const response = await fetch(
-        `/api/stripe/dach-test?host=${encodeURIComponent(MARKETS[market].domain)}`,
+        `${eu ? "/api/orders/eu-preview-checkout" : "/api/stripe/dach-test"}?host=${encodeURIComponent(MARKETS[market].domain)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "omit",
+          credentials: eu ? "same-origin" : "omit",
           cache: "no-store",
           signal: controller.signal,
           body: JSON.stringify(selection),
@@ -490,7 +501,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
             <p className="text-xs font-semibold uppercase tracking-wider text-[#99772B]">
               {tr("Gewählte Leistung", "Selected service")}
             </p>
-            <h3 className="mt-2 text-xl font-semibold">{getProductForMarket(market, plan).name[language]}</h3>
+            <h3 className="mt-2 text-xl font-semibold">{productFor(market, plan).name[language]}</h3>
             <p className="mt-1 text-2xl font-bold">{price(plan)}</p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -594,7 +605,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
 
           <div className={panel}>
             <h3 className="mb-4 text-lg font-semibold">{tr("Weitere Zusatzleistungen", "Additional services")}</h3>
-            {getIncludedAddons(plan, market).filter(key => !chPremium || key !== "coverLetterSingle").map((key) => (
+            {includedFor(plan, market).filter(key => !chPremium || key !== "coverLetterSingle").map((key) => (
               <p key={key} className="mb-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
                 ✓ {PRODUCTS[key].name[language]} – {tr("bereits enthalten", "already included")}
               </p>
@@ -800,7 +811,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
           {liveCheckout && (
             <label className="mb-4 flex items-start gap-2 text-sm">
               <input type="checkbox" name="acceptTerms" required className="mt-1 accent-[#0A1F44]" />
-              <span>{tr("Ich akzeptiere die ", "I accept the ")}<a href="/agb" target="_blank" rel="noreferrer" className="underline">AGB</a>{tr(" und habe die ", " and have read the ")}<a href="/datenschutz" target="_blank" rel="noreferrer" className="underline">{tr("Datenschutzerklärung", "privacy policy")}</a>{tr(" zur Kenntnis genommen.", ".")}</span>
+              <span>{tr("Ich akzeptiere die ", "I accept the ")}<a href="/agb" target="_blank" rel="noreferrer" className="underline">AGB</a>{tr(" und habe die ", " and have read the ")}<a href="/datenschutz" target="_blank" rel="noreferrer" className="underline">{tr("Datenschutzerklärung", "privacy policy")}</a>{tr(" zur Kenntnis genommen.", ".")}{eu && <> {tr("Hinweise zum ", "Information about the ")}<a href="/widerrufsrecht" target="_blank" rel="noreferrer" className="underline">{tr("Widerrufsrecht", "right of withdrawal")}</a>.</>}</span>
             </label>
           )}
           <button type="submit" disabled={!quote || checking || openingSandbox} className="w-full rounded-xl bg-[#0A1F44] px-4 py-3 font-semibold text-white disabled:opacity-50">
@@ -809,7 +820,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
 
           {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           {notice && verifiedSelection === selectionKey && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-          <p className="mt-3 text-xs text-[#0A1F44]/65">{liveCheckout ? tr("Die Zahlung erfolgt über Stripe. Direktes TWINT ist auf Anfrage möglich.", "Payment is processed by Stripe. Direct TWINT is available on request.") : tr("In der Testvorschau werden nur die Leistungen und fiktive Bestelldaten übertragen. Keine echte Zahlung und keine Dokumente.", "Preview mode sends selected services and fictional order details only. No real payment or documents.")}</p>
+          <p className="mt-3 text-xs text-[#0A1F44]/65">{liveCheckout ? (eu ? tr("Die Zahlung erfolgt sicher über Stripe.", "Payment is processed securely by Stripe.") : tr("Die Zahlung erfolgt über Stripe. Direktes TWINT ist auf Anfrage möglich.", "Payment is processed by Stripe. Direct TWINT is available on request.")) : tr("In der Testvorschau werden nur die Leistungen und fiktive Bestelldaten übertragen. Keine echte Zahlung und keine Dokumente.", "Preview mode sends selected services and fictional order details only. No real payment or documents.")}</p>
           {process.env.NODE_ENV === "development" && verifiedSelection === selectionKey && quote && (
             <div className="mt-5 border-t border-[#0A1F44]/10 pt-4">
               {createdTestOrder?.selection === selectionKey ? (
@@ -828,7 +839,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
               </p>
             </div>
           )}
-          {market !== "CH" && process.env.NODE_ENV === "development" && effectivePayment === "stripe" && verifiedSelection === selectionKey && quote && (
+          {((eu && !liveCheckout) || (!eu && market !== "CH" && process.env.NODE_ENV === "development")) && effectivePayment === "stripe" && verifiedSelection === selectionKey && quote && (
             <div className="mt-5 border-t border-[#0A1F44]/10 pt-4">
               <button type="button" onClick={openSandbox} disabled={openingSandbox || checking}
                 className="w-full rounded-xl border border-[#C9A95A] bg-[#FFFCF5] px-4 py-3 text-sm font-semibold disabled:opacity-50">

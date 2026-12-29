@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { PricingCatalog } from "./EuPreviewPricingCatalog";
-import OrderConfigurator from "./EuPreviewConfigurator";
+import { useEffect, useState } from "react";
+import { PricingCatalog } from "./PricingCatalog";
+import OrderConfigurator from "./OrderConfigurator";
 import { MARKETS, type Market, type Language } from "../lib/markets";
 import type { PlanKey } from "../lib/products";
 
@@ -23,9 +23,18 @@ export default function EuPreviewOffers({
 }: DachHomeOffersProps) {
   const [plan, setPlan] = useState<PlanKey | null>(null);
   const de = language === "de";
-  const mode = "test";
-  const liveCheckout = false;
-  const effectiveCatalogOnly = publicCatalogOnly;
+  const [mode, setMode] = useState<"catalog" | "test" | "live">("catalog");
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/orders/eu-release-status", {cache:"no-store",signal:controller.signal})
+      .then(r => r.ok ? r.json() : null)
+      .then(r => {
+        if (!controller.signal.aborted && ["catalog","test","live"].includes(r?.mode)) setMode(r.mode);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [market]);
+  const liveCheckout = mode === "live";
+  const effectiveCatalogOnly = publicCatalogOnly || mode === "catalog";
 
   function selectPlan(nextPlan: PlanKey | null) {
     setPlan(nextPlan);
@@ -70,7 +79,7 @@ export default function EuPreviewOffers({
           ) : (
             <div className="rounded-lg border border-[#C9A95A]/40 bg-white px-4 py-3 text-sm">
               <p className="font-semibold">{MARKETS[market].domain} · {MARKETS[market].currency}</p>
-              <p className="mt-1 text-xs text-[#0A1F44]/65">{de ? "Vorschaumarkt" : "Preview market"}</p>
+              <p className="mt-1 text-xs text-[#0A1F44]/65">{liveCheckout ? (de ? "Markt" : "Market") : (de ? "Vorschaumarkt" : "Preview market")}</p>
             </div>
           )}
           <p className="flex-1 text-sm text-[#0A1F44]/75">
@@ -90,6 +99,7 @@ export default function EuPreviewOffers({
         selectedPlan={plan}
         onSelectPlan={selectPlan}
         liveCheckout={liveCheckout}
+        euCheckout={true}
       />
       {effectiveCatalogOnly ? (
         <div className="mt-8 rounded-2xl border border-[#C9A95A]/40 bg-[#FFFCF5] p-6">
@@ -106,7 +116,7 @@ export default function EuPreviewOffers({
       ) : (
         <div id="auftrag" className="scroll-mt-24">
           {plan && (
-            <OrderConfigurator key={market + ":" + plan + ":" + mode} market={market} language={language} plan={plan} liveCheckout={liveCheckout} />
+            <OrderConfigurator key={market + ":" + plan + ":" + mode} market={market} language={language} plan={plan} liveCheckout={liveCheckout} euCheckout={true} />
           )}
         </div>
       )}

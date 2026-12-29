@@ -559,7 +559,14 @@ export default function EliteCVHome({
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
-  const isDachPreview = true; // Isolated DE/AT preview
+  const isDachPreview = true; // Shared DACH structure for DE and AT
+  const [euLiveMode, setEuLiveMode] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/orders/eu-release-status",{cache:"no-store",signal:controller.signal})
+      .then(r=>r.ok?r.json():null).then(r=>{if(!controller.signal.aborted) setEuLiveMode(r?.mode==="live");}).catch(()=>{});
+    return ()=>controller.abort();
+  },[]);
   const displayMarket = isDachPreview && allowMarketSelection ? testMarket : initialMarket;
   const marketCopy = getMarketHomeCopy(displayMarket, lang);
   const baseContent = content[lang];
@@ -591,7 +598,7 @@ export default function EliteCVHome({
       : baseContent.leistungen,
     legalLinks: isDachPreview
       ? [
-          ...(displayMarket === "CH" ? baseContent.legalLinks.filter((link) =>
+          ...((displayMarket === "CH" || euLiveMode) ? baseContent.legalLinks.filter((link) =>
             ["/impressum", "/datenschutz", "/agb", "/widerrufsrecht"].includes(link.href)) : []),
           { label: lang === "de" ? "Ratgeber" : "Guides", href: guideHref },
           { label: "FAQ", href: "#faq" },
@@ -2067,7 +2074,7 @@ export default function EliteCVHome({
               </div>
 
             </article>
-            {isDachPreview ? (
+            {isDachPreview && !euLiveMode ? (
               <aside className="rounded-2xl border border-[#0A1F44]/10 bg-white p-7 shadow-sm">
                 <h3 className="text-xl font-semibold">{lang === "de" ? "Kontaktformular" : "Contact form"}</h3>
                 <p className="mt-3 text-sm leading-6 text-[#0A1F44]/75">
@@ -2080,7 +2087,7 @@ export default function EliteCVHome({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (isDachPreview) return;
+                if (isDachPreview && !euLiveMode) return;
 
                 const formData = new FormData(e.currentTarget);
 
@@ -2294,7 +2301,7 @@ export default function EliteCVHome({
             </div>
           </div>
           <p className="text-sm text-[#0A1F44]/62">© {new Date().getFullYear()} EliteCV. {t.footer}</p>
-          {isDachPreview && displayMarket !== "CH" && (
+          {isDachPreview && !euLiveMode && displayMarket !== "CH" && (
             <p className="text-xs text-[#0A1F44]/65">
               {lang === "de" ? "Die länderspezifischen Rechtstexte werden vor Freischaltung ergänzt." : "Country-specific legal information will be added before launch."}
             </p>
