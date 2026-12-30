@@ -105,8 +105,18 @@ export default async function HomePage({
     await resolveHomeContext(searchParams);
 
 
-  if (getEuLiveMarket(await headers()) && (displayMarket === "DE" || displayMarket === "AT")) {
-    return <EuPreviewHome key={displayMarket+":"+initialLanguage} initialMarket={displayMarket} initialLanguage={initialLanguage} allowMarketSelection={false}/>;
+  // DE and AT must always use the EUR-aware DACH storefront. The live
+  // release guard controls checkout availability inside that storefront;
+  // it must never send a non-live EU domain to the Swiss CHF homepage.
+  if (displayMarket === "DE" || displayMarket === "AT") {
+    return (
+      <EuPreviewHome
+        key={displayMarket + ":" + initialLanguage}
+        initialMarket={displayMarket}
+        initialLanguage={initialLanguage}
+        allowMarketSelection={false}
+      />
+    );
   }
   return (
     <EliteCVHome
