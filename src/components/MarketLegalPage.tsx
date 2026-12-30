@@ -157,27 +157,27 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
           <section className="mt-10 rounded-3xl border border-[#0A1F44]/10 bg-white p-7 shadow-sm sm:p-9">
             <div className="space-y-7 leading-8 text-[#0A1F44]/80">
               <div>
-                <h2 className="text-xl font-bold text-[#0A1F44]">1. Widerrufs- bzw. Rücktrittsrecht</h2>
-                <p className="mt-3">Sie haben das Recht, binnen 14 Tagen ohne Angabe von Gründen diesen Fernabsatzvertrag zu widerrufen (Deutschland) bzw. von diesem Vertrag zurückzutreten (Österreich). Die Frist beträgt 14 Tage ab dem Tag des Vertragsabschlusses bei Dienstleistungen. Zur Fristwahrung genügt die rechtzeitige Absendung Ihrer Erklärung.</p>
+                <h2 className="text-xl font-bold text-[#0A1F44]">1. {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"}</h2>
+                <p className="mt-3">{market === "DE" ? "Sie haben das Recht, binnen 14 Tagen ohne Angabe von Gründen diesen Fernabsatzvertrag zu widerrufen. Die Frist beträgt 14 Tage ab dem Tag des Vertragsabschlusses bei Dienstleistungen." : "Sie haben das Recht, binnen 14 Tagen ohne Angabe von Gründen von diesem Fernabsatzvertrag zurückzutreten. Die Frist beträgt 14 Tage ab dem Tag des Vertragsabschlusses bei Dienstleistungen."} Zur Fristwahrung genügt die rechtzeitige Absendung Ihrer Erklärung.</p>
                 <p className="mt-3">Um Ihr Recht auszuüben, können Sie uns mittels einer eindeutigen Erklärung per E-Mail an {operator.email} oder über die untenstehende Online-Funktion informieren. Eine Begründung ist nicht erforderlich.</p>
               </div>
               <div>
                 <h2 className="text-xl font-bold text-[#0A1F44]">2. Vorzeitiger Beginn einer Dienstleistung</h2>
-                <p className="mt-3">Wenn Sie ausdrücklich verlangen, dass EliteCV vor Ablauf der 14-tägigen Frist mit einer Dienstleistung beginnt, bleibt Ihr Widerrufs-/Rücktrittsrecht grundsätzlich bestehen, solange die Dienstleistung nicht vollständig erbracht ist. Im Fall eines Widerrufs nach einem solchen ausdrücklichen Verlangen kann ein gesetzlich zulässiger anteiliger Wertersatz für bis zum Widerruf erbrachte Leistungen anfallen.</p>
-                <p className="mt-3">Das Recht erlischt bei entgeltlichen Dienstleistungen erst mit vollständiger Vertragserfüllung, wenn Sie zuvor ausdrücklich dem vorzeitigen Beginn zugestimmt und bestätigt haben, dass Sie den Verlust des Rechts bei vollständiger Erfüllung zur Kenntnis nehmen.</p>
+                <p className="mt-3">Wenn Sie ausdrücklich verlangen, dass EliteCV vor Ablauf der 14-tägigen Frist mit einer Dienstleistung beginnt, bleibt Ihr {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"} grundsätzlich bestehen, solange die Dienstleistung nicht vollständig erbracht ist. Im Fall eines {market === "DE" ? "Widerrufs" : "Rücktritts"} nach einem solchen ausdrücklichen Verlangen kann ein gesetzlich zulässiger anteiliger Wertersatz für bis dahin erbrachte Leistungen anfallen.</p>
+                <p className="mt-3">Das {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"} erlischt bei entgeltlichen Dienstleistungen erst mit vollständiger Vertragserfüllung, wenn Sie zuvor ausdrücklich dem vorzeitigen Beginn zugestimmt und bestätigt haben, dass Sie den Verlust des Rechts bei vollständiger Erfüllung zur Kenntnis nehmen.</p>
               </div>
               <div>
                 <h2 className="text-xl font-bold text-[#0A1F44]">3. Digitale Inhalte und Generator-Zugang</h2>
-                <p className="mt-3">Bei digitalen Inhalten, die nicht auf einem körperlichen Datenträger bereitgestellt werden, kann das Widerrufs-/Rücktrittsrecht unter den gesetzlichen Voraussetzungen bereits mit Beginn der Bereitstellung erlöschen. Dafür ist insbesondere Ihre ausdrückliche vorherige Zustimmung zum Beginn vor Ablauf der Frist sowie Ihre ausdrückliche Bestätigung erforderlich, dass Sie dadurch Ihr Recht verlieren. Die gesetzlichen Anforderungen und Ausnahmen bleiben maßgeblich.</p>
+                <p className="mt-3">Bei digitalen Inhalten, die nicht auf einem körperlichen Datenträger bereitgestellt werden, kann das {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"} unter den gesetzlichen Voraussetzungen bereits mit Beginn der Bereitstellung erlöschen. Dafür sind insbesondere Ihre ausdrückliche vorherige Zustimmung zum Beginn vor Ablauf der Frist, Ihre ausdrückliche Bestätigung der Kenntnis vom Rechtsverlust und die gesetzlich vorgeschriebene Vertragsbestätigung erforderlich.</p>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-[#0A1F44]">4. Folgen des Widerrufs/Rücktritts</h2>
-                <p className="mt-3">Im Fall eines wirksamen Widerrufs/Rücktritts erstatten wir die erhaltenen Zahlungen nach Maßgabe der gesetzlichen Vorschriften. Haben Sie ausdrücklich den vorzeitigen Beginn einer Dienstleistung verlangt, kann für den bis zum Eingang Ihrer Erklärung erbrachten Teil ein gesetzlich vorgesehener anteiliger Betrag geschuldet sein. Gesetzliche Rechte bei mangelhaften oder nicht erbrachten Leistungen bleiben unberührt.</p>
+                <h2 className="text-xl font-bold text-[#0A1F44]">4. Folgen des {market === "DE" ? "Widerrufs" : "Rücktritts"}</h2>
+                <p className="mt-3">Im Fall eines wirksamen {market === "DE" ? "Widerrufs" : "Rücktritts"} erstatten wir die erhaltenen Zahlungen nach Maßgabe der gesetzlichen Vorschriften. Haben Sie ausdrücklich den vorzeitigen Beginn einer Dienstleistung verlangt, kann für den bis zum Eingang Ihrer Erklärung erbrachten Teil ein gesetzlich vorgesehener anteiliger Betrag geschuldet sein. Gesetzliche Rechte bei mangelhaften oder nicht erbrachten Leistungen bleiben unberührt.</p>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-[#0A1F44]">5. Muster-Widerrufs-/Rücktrittserklärung</h2>
+                <h2 className="text-xl font-bold text-[#0A1F44]">5. Mustererklärung</h2>
                 <p className="mt-3">An: Klaudio Batinić, EliteCV, Schulgutstrasse 1, 8953 Dietikon, Schweiz, {operator.email}.</p>
-                <p className="mt-2">Hiermit widerrufe ich / trete ich zurück von dem von mir abgeschlossenen Vertrag über die folgende Dienstleistung: [Bestellung/Leistung]. Bestellt am: [Datum]. Name des Verbrauchers: [Name]. E-Mail-Adresse: [E-Mail]. Datum: [Datum].</p>
+                <p className="mt-2">{market === "DE" ? "Hiermit widerrufe ich den von mir abgeschlossenen Vertrag über folgende Dienstleistung:" : "Hiermit trete ich von dem von mir abgeschlossenen Vertrag über folgende Dienstleistung zurück:"} [Bestellung/Leistung]. Bestellt am: [Datum]. Name des Verbrauchers: [Name]. E-Mail-Adresse: [E-Mail]. Datum: [Datum].</p>
               </div>
               <div className="border-t border-[#0A1F44]/10 pt-7">
                 <h2 className="text-xl font-bold text-[#0A1F44]">6. Online-Vertrag widerrufen</h2>
