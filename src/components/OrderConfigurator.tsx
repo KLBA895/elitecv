@@ -61,6 +61,7 @@ const interviewPlans: PlanKey[] = [
 
 export default function OrderConfigurator({ market, language, plan, liveCheckout = false, euCheckout = false }: Props) {
   const eu = euCheckout && (market === "DE" || market === "AT");
+  const euTest = eu && !liveCheckout;
   const legalHref = (path: string) => eu ? `${path}?market=${market}` : path;
   const productFor = eu ? getEuProduct : getProductForMarket;
   const includedFor = eu ? getEuIncluded : getIncludedAddons;
@@ -207,9 +208,9 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
     selectedFiles.forEach((file) => data.append("files", file));
     const value = (key: string) => String(data.get(key) ?? "").trim();
     // ELITECV_CUSTOMER_VALIDATION_V1
-    const firstName = value("firstName");
-    const lastName = value("lastName");
-    const email = value("email");
+    const firstName = euTest ? "EliteCV" : value("firstName");
+    const lastName = euTest ? "Testprofil" : value("lastName");
+    const email = euTest ? "test@example.com" : value("email");
 
     if (!firstName || firstName.length > 100) {
       setError(tr("Bitte geben Sie einen gültigen Vornamen ein.", "Please enter a valid first name."));
@@ -229,7 +230,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
       return;
     }
 
-    if (needsApplication && specificJob && jobSource === "link") {
+    if (!euTest && needsApplication && specificJob && jobSource === "link") {
       try {
         const url = new URL(value("jobLink"));
         if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
@@ -239,12 +240,12 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
       }
     }
 
-    if (needsApplication && specificJob && jobSource === "text" && !value("jobText")) {
+    if (!euTest && needsApplication && specificJob && jobSource === "text" && !value("jobText")) {
       setError(tr("Bitte geben Sie das Stelleninserat ein.", "Please enter the job advertisement."));
       return;
     }
 
-    if (needsApplication && specificJob && jobSource === "upload") {
+    if (!euTest && needsApplication && specificJob && jobSource === "upload") {
       const file = data.get("jobFile");
       if (!(file instanceof File) || file.size === 0) {
         setError(tr("Bitte eine Datei mit dem Stelleninserat auswählen.", "Please select a file containing the job advertisement."));
@@ -252,7 +253,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
       }
     }
 
-    if (isInterview) {
+    if (!euTest && isInterview) {
       const hasCv = data.getAll("files").some((file) =>
         file instanceof File && file.size > 0
       );
@@ -498,7 +499,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
         {tr("Auftrag konfigurieren", "Configure your order")}
       </h2>
       <p className="mb-5 text-sm text-[#0A1F44]/70">
-        {liveCheckout ? tr("Konfigurieren Sie Ihre Leistung. Ihre Unterlagen werden vor der Bezahlung privat übertragen.", "Configure your service. Your documents are transferred privately before payment.") : tr("Lokaler Funktionstest. Bitte nur fiktive Angaben und Testdateien verwenden.", "Local functional test. Please use fictional details and sample files only.")}
+        {liveCheckout ? tr("Konfigurieren Sie Ihre Leistung. Ihre Unterlagen werden vor der Bezahlung privat übertragen.", "Configure your service. Your documents are transferred privately before payment.") : euTest ? tr("Testmodus: Wählen Sie Ihre Leistungen und prüfen Sie den EUR-Preis. Persönliche Angaben und Dateiuploads sind bewusst deaktiviert.", "Test mode: choose services and verify EUR pricing. Personal details and document uploads are disabled.") : tr("Lokaler Funktionstest. Bitte nur fiktive Angaben und Testdateien verwenden.", "Local functional test. Please use fictional details and sample files only.")}
       </p>
 
       <form onSubmit={checkPreview} onChange={clearCheck}
@@ -511,7 +512,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
             <h3 className="mt-2 text-xl font-semibold">{productFor(market, plan).name[language]}</h3>
             <p className="mt-1 text-2xl font-bold">{price(plan)}</p>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {euTest ? <p className="mt-5 rounded-lg bg-[#FFFCF5] p-3 text-sm">{tr("Fiktives Testprofil · keine Kundendaten erforderlich", "Fictional test profile · no customer details required")}</p> : <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-medium">{tr("Vorname", "First name")}
                 <input name="firstName" required maxLength={100} autoComplete="given-name" className={field} placeholder={tr("Max", "John")} />
               </label>
@@ -521,7 +522,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
               <label className="text-sm font-medium">{tr("E-Mail", "Email")}
                 <input name="email" type="email" required autoComplete="off" className={field} placeholder="test@example.com" />
               </label>
-            </div>
+            </div>}
 
             <div className="mt-4">
               {bilingualCv ? (
@@ -569,7 +570,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
             )}
           </div>
 
-          {needsApplication && (
+          {!euTest && needsApplication && (
             <div className={panel}>
               <h3 className="mb-4 text-lg font-semibold">{tr("Bewerbung & Zielposition", "Application & target role")}</h3>
               {!isInterview && (
@@ -652,7 +653,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
             </div>
           </div>
 
-          <div className={panel}>
+          {!euTest && <div className={panel}>
             <h3 className="text-lg font-semibold">{tr("Ihre Unterlagen & Hinweise", "Your documents & preferences")}</h3>
             <p className="mb-5 mt-1 text-sm text-[#0A1F44]/65">
               {tr("Helfen Sie uns, die Leistung gezielt auf Ihre beruflichen Ziele abzustimmen.", "Help us tailor the service to your career goals.")}
@@ -768,7 +769,7 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
                 ? tr("Besondere Herausforderungen, bisheriges Feedback oder Fragen, die Sie gezielt üben möchten ...", "Specific challenges, past feedback or questions you would like to practice ...")
                 : tr("Gewünschte Zielposition, Branche, Schwerpunkte oder besondere Anforderungen ...", "Target role, industry, areas of focus or special requirements ...")} />
             </label>
-          </div>
+          </div>}
         </div>
 
         <aside className={panel + " lg:sticky lg:top-6"}>
