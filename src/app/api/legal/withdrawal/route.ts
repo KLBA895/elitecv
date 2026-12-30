@@ -44,7 +44,8 @@ export async function POST(request: Request) {
     const country = market === "DE" ? "Deutschland" : "Österreich";
     const subject = `Widerruf/Rücktritt – ${country} – ${orderReference}`;
     const declaration = market === "DE"
-      ? `Hiermit widerrufe ich den Vertrag mit der Referenz ${orderReference}.`\n      : `Hiermit trete ich vom Vertrag mit der Referenz ${orderReference} zurück.`;
+      ? `Hiermit widerrufe ich den Vertrag mit der Referenz ${orderReference}.`
+      : `Hiermit trete ich vom Vertrag mit der Referenz ${orderReference} zurück.`;
     const details = [
       `Erklärung: ${declaration}`,
       `Markt: ${country} (${market})`,
