@@ -1,5 +1,7 @@
 // Pure validation of consumer consent, application fields and document count.
 // No database credentials or side effects are needed to test this module.
+export const EU_IMMEDIATE_CONSENT_VERSION = "eu-2026-12-30-v1";
+
 const detailLimits = {
   applicationType: 30, jobSource: 30, company: 200, targetRole: 200,
   companyWebsite: 2000, jobText: 20000, jobLink: 2000,
@@ -18,7 +20,7 @@ export function normalizeEuOrderDetails(value: unknown, uploadCount: unknown, qu
     k => !["acceptedTerms","earlyServiceStart","acknowledgeRightLoss"].includes(k) && !Object.prototype.hasOwnProperty.call(detailLimits, k)
   )) throw new Error("Invalid order details");
   // The timestamp is persisted separately as terms_accepted_at by the server.
-  const details: Record<string, string> = { earlyServiceStart: "yes", acknowledgeRightLoss: "yes", legalConsentVersion: "eu-2026-12-30-v1" };
+  const details: Record<string, string> = { earlyServiceStart: "yes", acknowledgeRightLoss: "yes", legalConsentVersion: EU_IMMEDIATE_CONSENT_VERSION };
   for (const [field, max] of Object.entries(detailLimits)) {
     const v = input[field];
     if (v === undefined) continue;
