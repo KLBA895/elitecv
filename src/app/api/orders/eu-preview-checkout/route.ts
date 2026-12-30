@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { euPreviewOrigin } from "@/lib/eu-preview-guard";
+import { euPreviewOrigin, validEuPreviewSession } from "@/lib/eu-preview-guard";
 import { getMarketFromHost } from "@/lib/markets";
 import { prepareStripeOrder } from "@/lib/eu-live-order";
 export const dynamic="force-dynamic";
@@ -25,8 +25,7 @@ export async function POST(request:Request) {
       cancel_url:`${origin}/eu-preview?market=${market}#preise`,
       metadata:{elitecv_mode:"eu-preview",market,currency:"EUR",total_cents:String(quote.totalCents)},
     });
-    if(session.livemode || !session.id.startsWith("cs_test_") || session.amount_total!==quote.totalCents || session.currency!=="eur" ||
-       !session.url || new URL(session.url).origin!=="https://checkout.stripe.com") throw new Error("Invalid sandbox session");
+    if(!validEuPreviewSession(session,market,"checkout",{totalCents:quote.totalCents}) || !session.url) throw new Error("Invalid sandbox session");
     return reply({success:true,mode:"sandbox-only",market,currency:"EUR",totalCents:quote.totalCents,checkoutUrl:session.url});
   } catch {return reply({success:false},400);}
 }
