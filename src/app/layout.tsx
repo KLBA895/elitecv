@@ -173,7 +173,7 @@ export default async function RootLayout({
   return (
     <html lang="de">
       <body className={`${inter.variable} antialiased`}>
-        {!preview && (
+        {!preview && market === "CH" && (
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
