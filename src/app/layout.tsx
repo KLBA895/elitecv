@@ -3,6 +3,8 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { isPreviewDeployment } from "../lib/deployment";
+import { headers } from "next/headers";
+import { resolveRequestMarket } from "../lib/market-request";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -160,7 +162,7 @@ const structuredData = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -179,7 +181,7 @@ export default function RootLayout({
 
         {children}
 
-        {!preview && <GoogleAnalytics gaId="G-36ZRQK48BQ" />}
+        {!preview && allowAnalytics && <GoogleAnalytics gaId="G-36ZRQK48BQ" />}
       </body>
     </html>
   );
