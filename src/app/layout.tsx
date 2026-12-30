@@ -167,6 +167,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const market = resolveRequestMarket(await headers());
+  const allowAnalytics = market === "CH";
+
   return (
     <html lang="de">
       <body className={`${inter.variable} antialiased`}>
