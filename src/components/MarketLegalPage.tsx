@@ -106,31 +106,37 @@ const sections: Record<Market, Record<Exclude<Page, "widerruf">, { title: string
 export default function MarketLegalPage({ market, page }: { market: Market; page: Page }) {
   const [formState, setFormState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [formError, setFormError] = useState("");
+  const [pendingWithdrawal, setPendingWithdrawal] = useState<{name:string;email:string;orderReference:string;message:string} | null>(null);
   const law = laws[market];
   const pageTitle = page === "agb" ? "Allgemeine Geschäftsbedingungen" : page === "impressum" ? "Impressum" : page === "datenschutz" ? "Datenschutzerklärung" : market === "DE" ? "Widerrufsbelehrung" : "Rücktrittsbelehrung";
   const content = page === "widerruf" ? [] : sections[market][page];
 
-  async function submitWithdrawal(event: FormEvent<HTMLFormElement>) {
+  function prepareWithdrawal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    setPendingWithdrawal({
+      name: String(formData.get("name") ?? "").trim(),
+      email: String(formData.get("email") ?? "").trim(),
+      orderReference: String(formData.get("orderReference") ?? "").trim(),
+      message: String(formData.get("message") ?? "").trim(),
+    });
+    setFormError("");
+  }
+
+  async function confirmWithdrawal() {
+    if (!pendingWithdrawal) return;
     setFormState("sending");
     setFormError("");
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      name: String(form.get("name") ?? "").trim(),
-      email: String(form.get("email") ?? "").trim(),
-      orderReference: String(form.get("orderReference") ?? "").trim(),
-      message: String(form.get("message") ?? "").trim(),
-    };
     try {
-      const response = await fetch("/api/legal/withdrawal", {
+      const response = await fetch(`/api/legal/withdrawal?market=${market}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(pendingWithdrawal),
       });
       const result = await response.json();
       if (!response.ok || result.success !== true) throw new Error(result.error || "Übermittlung fehlgeschlagen.");
       setFormState("sent");
-      event.currentTarget.reset();
+      setPendingWithdrawal(null);
     } catch (error) {
       setFormState("error");
       setFormError(error instanceof Error ? error.message : "Bitte versuchen Sie es erneut oder senden Sie eine E-Mail.");
@@ -176,13 +182,13 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
               <div className="border-t border-[#0A1F44]/10 pt-7">
                 <h2 className="text-xl font-bold text-[#0A1F44]">6. Online-Vertrag widerrufen</h2>
                 <p className="mt-3">Sie können Ihre Erklärung auch über diese Funktion elektronisch übermitteln. Nach erfolgreicher Übermittlung erhalten Sie unverzüglich eine Eingangsbestätigung per E-Mail.</p>
-                <form onSubmit={submitWithdrawal} className="mt-5 space-y-4">
+                <form onSubmit={prepareWithdrawal} className="mt-5 space-y-4">
                   <label className="block text-sm font-semibold">Vollständiger Name<input name="name" required maxLength={160} autoComplete="name" className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
                   <label className="block text-sm font-semibold">E-Mail-Adresse<input name="email" required type="email" maxLength={254} autoComplete="email" className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
                   <label className="block text-sm font-semibold">Bestellnummer / Vertragsreferenz<input name="orderReference" required maxLength={100} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
                   <label className="block text-sm font-semibold">Zusätzliche Angaben (optional)<textarea name="message" maxLength={2000} rows={3} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
-                  <button type="submit" disabled={formState === "sending"} className="rounded-xl bg-[#0A1F44] px-6 py-3 font-semibold text-white disabled:opacity-50">{formState === "sending" ? "Wird übermittelt …" : market === "DE" ? "Vertrag widerrufen" : "Vertrag widerrufen"}</button>
-                  {formState === "sent" && <p role="status" className="text-sm text-emerald-700">Ihre Erklärung wurde übermittelt. Eine Eingangsbestätigung wurde an Ihre E-Mail-Adresse gesendet.</p>}
+                  <button type="submit" disabled={Boolean(pendingWithdrawal) || formState === "sending"} className="rounded-xl bg-[#0A1F44] px-6 py-3 font-semibold text-white disabled:opacity-50">Weiter zur Widerrufsbestätigung</button>
+                  {pendingWithdrawal && <div className="rounded-xl border border-[#0A1F44]/15 bg-[#F7F8FA] p-4 text-sm"><p className="font-bold">Bitte bestätigen Sie Ihre Erklärung.</p><p className="mt-2">Vertrag: {pendingWithdrawal.orderReference}</p><p>Name: {pendingWithdrawal.name}</p><p>E-Mail für die Eingangsbestätigung: {pendingWithdrawal.email}</p><p className="mt-2">Mit dem nächsten Schritt wird Ihre Widerrufs-/Rücktrittserklärung verbindlich übermittelt.</p><button type="button" onClick={confirmWithdrawal} disabled={formState === "sending"} className="mt-4 rounded-xl bg-[#0A1F44] px-6 py-3 font-semibold text-white disabled:opacity-50">{formState === "sending" ? "Wird übermittelt …" : "Widerruf bestätigen"}</button></div>}{formState === "sent" && <p role="status" className="text-sm text-emerald-700">Ihre Erklärung wurde übermittelt. Eine Eingangsbestätigung mit Inhalt sowie Eingangszeitpunkt wurde an Ihre E-Mail-Adresse gesendet.</p>}
                   {formState === "error" && <p role="alert" className="text-sm text-red-700">{formError}</p>}
                 </form>
               </div>
