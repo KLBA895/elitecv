@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { euPreviewOrigin } from "@/lib/eu-preview-guard";
+import { euPreviewOrigin, validEuPreviewSession } from "@/lib/eu-preview-guard";
 export const dynamic="force-dynamic";
 export const metadata={title:"EUR Stripe-Sandbox | EliteCV",robots:{index:false,follow:false}};
 export default async function Page({searchParams}:{searchParams:Promise<{session_id?:string;market?:string}>}){
@@ -14,9 +14,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{session
   if(/^sk_test_[A-Za-z0-9_]+$/.test(key) && id && /^cs_test_[A-Za-z0-9]+$/.test(id)){
     try {
       const session=await new Stripe(key).checkout.sessions.retrieve(id);
-      paid=!session.livemode && session.status==="complete" && session.payment_status==="paid" &&
-        session.metadata?.elitecv_mode==="eu-preview" && session.metadata?.market===market &&
-        session.currency==="eur" && session.amount_total===Number(session.metadata.total_cents);
+      paid=validEuPreviewSession(session,market,"paid",{id});
       if(paid) amount=session.amount_total??0;
     } catch {}
   }
