@@ -3,22 +3,12 @@ import { randomUUID } from "node:crypto";
 import { hashOrderAccessToken } from "@/lib/customer-access/order-token";
 import { euLiveDb } from "@/lib/eu-live";
 import { getEuLiveOriginMarket, type EuMarket } from "@/lib/eu-live-guard";
+import { MAX_FILES, MAX_FILE_SIZE, MAX_TOTAL_SIZE, TYPES, type Extension, type Manifest, parseManifest, validBytes } from "@/lib/eu-upload-validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const BUCKET = "elitecv-order-documents";
-const MAX_FILES = 10;
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_TOTAL_SIZE = 30 * 1024 * 1024;
-const TYPES = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  txt: "text/plain",
-} as const;
-type Extension = keyof typeof TYPES;
-type Manifest = { slot: number; name: string; size: number; kind: "customer_upload" | "job_advertisement"; extension: Extension };
 type Intent = {
   order_id: string; slot: number; original_name: string; expected_size: number;
   document_type: Manifest["kind"]; extension: Extension; storage_path: string; confirmed_at: string | null;
@@ -28,34 +18,6 @@ function reply(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: {
     "Cache-Control": "no-store, private", "Referrer-Policy": "no-referrer",
   } });
-}
-
-function parseManifest(value: unknown): Manifest[] {
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_FILES) throw new Error("Invalid files");
-  const result = value.map((v, slot): Manifest => {
-    if (!v || typeof v !== "object" || Object.keys(v).some(k => !["name","size","kind"].includes(k)) ||
-        typeof v.name !== "string" || v.name.length < 1 || v.name.length > 255 ||
-        /[\\/\u0000-\u001f]/.test(v.name) ||
-        !Number.isSafeInteger(v.size) || v.size < 1 || v.size > MAX_FILE_SIZE ||
-        !["customer_upload","job_advertisement"].includes(v.kind)) throw new Error("Invalid file");
-    const extension = v.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!Object.prototype.hasOwnProperty.call(TYPES, extension)) throw new Error("Invalid file type");
-    if (extension === "txt" && v.kind !== "job_advertisement") throw new Error("Invalid file type");
-    return {slot, name: v.name, size: v.size, kind: v.kind, extension: extension as Extension};
-  });
-  if (result.reduce((sum, item) => sum + item.size, 0) > MAX_TOTAL_SIZE) throw new Error("Upload too large");
-  if (result.filter(v => v.kind === "job_advertisement").length > 1) throw new Error("Invalid job advertisement");
-  return result;
-}
-
-function validBytes(bytes: Uint8Array, extension: Extension): boolean {
-  if (extension === "pdf") return new TextDecoder().decode(bytes.slice(0,5)) === "%PDF-";
-  if (extension === "docx") return bytes[0] === 0x50 && bytes[1] === 0x4b;
-  if (extension === "doc") return bytes.length >= 8 && bytes[0] === 0xd0 &&
-    bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
-  try {
-    return !bytes.includes(0) && Boolean(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
-  } catch { return false; }
 }
 
 async function authorizedOrder(token: unknown, market: EuMarket) {

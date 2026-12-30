@@ -168,3 +168,40 @@ test("missing or foreign-market stored contract blocks fulfillment before perman
 test("browser cannot inject a contract snapshot",()=>{
   assert.throws(()=>normalizeEuOrderDetails({...consent,contractSnapshot:"forged"},0,quote));
 });
+
+const {parseManifest,validBytes,validateConfirmedEuDocuments,MAX_FILE_SIZE}=await import("../src/lib/eu-upload-validation.ts");
+test("EU upload manifest enforces kind, path, extension, count and size",()=>{
+  const good={name:"Lebenslauf.PDF",size:120,kind:"customer_upload"};
+  assert.equal(parseManifest([good])[0].extension,"pdf");
+  assert.equal(parseManifest([{name:"Stelle.txt",size:50,kind:"job_advertisement"}])[0].extension,"txt");
+  for(const v of [{...good,name:"../../cv.pdf"},{...good,name:"pdf"},{...good,name:".pdf"},{...good,name:"cv.exe"},
+    {...good,name:"cv.txt"},{...good,size:0},{...good,size:MAX_FILE_SIZE+1},{...good,kind:"other"},{...good,unknown:true}])
+    assert.throws(()=>parseManifest([v]));
+  assert.throws(()=>parseManifest(Array.from({length:11},()=>good)));
+  assert.throws(()=>parseManifest(Array.from({length:4},()=>({...good,size:MAX_FILE_SIZE}))));
+  assert.throws(()=>parseManifest(Array.from({length:2},()=>({...good,kind:"job_advertisement"}))));
+});
+test("EU content screening rejects mismatched and truncated document signatures",()=>{
+  assert.equal(validBytes(new TextEncoder().encode("%PDF-1.7"),"pdf"),true);
+  assert.equal(validBytes(new TextEncoder().encode("wrong"),"pdf"),false);
+  assert.equal(validBytes(Uint8Array.of(0x50,0x4b),"docx"),false);
+  assert.equal(validBytes(Uint8Array.of(0x50,0x4b,3,4),"docx"),true);
+  assert.equal(validBytes(Uint8Array.of(0xd0,0xcf,0x11,0xe0,0,0,0,0),"doc"),false);
+  assert.equal(validBytes(Uint8Array.of(0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1),"doc"),true);
+  assert.equal(validBytes(Uint8Array.of(0xff),"txt"),false);
+  assert.equal(validBytes(Uint8Array.of(0),"txt"),false);
+});
+test("EU checkout requires one matching active verified document per reserved slot",()=>{
+  const id="11111111-1111-4111-8111-111111111111",path=id+"/eu-22222222-2222-4222-8222-222222222222.pdf";
+  const intent={slot:0,confirmed_at:"2026-12-30T14:00:00Z",document_type:"customer_upload",storage_path:path};
+  const doc={document_type:"customer_upload",storage_path:path,status:"draft",deleted_at:null};
+  validateConfirmedEuDocuments(id,1,undefined,false,[intent],[doc]);
+  validateConfirmedEuDocuments(id,0,undefined,false,[],[]);
+  for(const [intents,docs] of [
+    [[intent],[]],[[intent],[{...doc,deleted_at:"2026-12-30"}]],[[intent],[{...doc,status:"archived"}]],
+    [[intent],[{...doc,storage_path:path+"X"}]],[[{...intent,confirmed_at:null}],[doc]],[[{...intent,slot:1}],[doc]],
+    [[{...intent,storage_path:"outside/"+path}],[{...doc,storage_path:"outside/"+path}]]
+  ]) assert.throws(()=>validateConfirmedEuDocuments(id,1,undefined,false,intents,docs));
+  assert.throws(()=>validateConfirmedEuDocuments(id,1,"upload",false,[intent],[doc]));
+  assert.throws(()=>validateConfirmedEuDocuments(id,0,undefined,true,[],[]));
+});

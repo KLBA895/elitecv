@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { EuMarket } from "./eu-live-guard";
 import type { EuDetails } from "./eu-order-details";
+import { validateConfirmedEuDocuments } from "./eu-upload-validation";
 export { normalizeEuOrderDetails } from "./eu-order-details";
 
 export function euLiveDb(): SupabaseClient {
@@ -43,11 +44,10 @@ export async function verifyEuOrderDocuments(orderId: string, details: EuDetails
   if (orderError || order?.market !== market || order.catalog_version !== "eu-2027-v2" || order.payment_status !== "pending" ||
       order.order_status !== "draft") throw new Error("EU draft unavailable");
   const {data:rows,error} = await db.from("eu_live_upload_intents")
-    .select("confirmed_at,document_type").eq("order_id",orderId);
-  if (error || !rows || rows.length !== details.uploadCount ||
-      rows.some(row => !row.confirmed_at) ||
-      (details.fields.jobSource === "upload" && !rows.some(row => row.document_type === "job_advertisement")) ||
-      (String(order.plan_key).startsWith("interview") && !rows.some(row => row.document_type === "customer_upload"))) {
-    throw new Error("EU documents not verified");
-  }
+    .select("slot,confirmed_at,document_type,storage_path").eq("order_id",orderId);
+  const {data:docs,error:docsError} = await db.from("order_documents")
+    .select("document_type,storage_path,status,deleted_at").eq("order_id",orderId);
+  if (error || !rows || docsError || !docs) throw new Error("EU documents not verified");
+  validateConfirmedEuDocuments(orderId,details.uploadCount,details.fields.jobSource,
+    String(order.plan_key).startsWith("interview"),rows,docs);
 }
