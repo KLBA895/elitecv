@@ -61,6 +61,7 @@ const interviewPlans: PlanKey[] = [
 
 export default function OrderConfigurator({ market, language, plan, liveCheckout = false, euCheckout = false }: Props) {
   const eu = euCheckout && (market === "DE" || market === "AT");
+  const legalHref = (path: string) => eu ? `${path}?market=${market}` : path;
   const productFor = eu ? getEuProduct : getProductForMarket;
   const includedFor = eu ? getEuIncluded : getIncludedAddons;
   const availableFor = eu ? getEuAddons : getAvailableAddons;
@@ -808,10 +809,10 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
             )}
           </div>
 
-          {liveCheckout && (
+          {(liveCheckout || eu) && (
             <label className="mb-4 flex items-start gap-2 text-sm">
-              <input type="checkbox" name="acceptTerms" required className="mt-1 accent-[#0A1F44]" />
-              <span>{tr("Ich akzeptiere die ", "I accept the ")}<a href="/agb" target="_blank" rel="noreferrer" className="underline">AGB</a>{tr(" und habe die ", " and have read the ")}<a href="/datenschutz" target="_blank" rel="noreferrer" className="underline">{tr("Datenschutzerklärung", "privacy policy")}</a>{tr(" zur Kenntnis genommen.", ".")}{eu && <> {tr("Hinweise zum ", "Information about the ")}<a href="/widerrufsrecht" target="_blank" rel="noreferrer" className="underline">{tr("Widerrufsrecht", "right of withdrawal")}</a>.</>}</span>
+              <input type="checkbox" name="acceptTerms" required={liveCheckout} className="mt-1 accent-[#0A1F44]" />
+              <span>{tr("Ich akzeptiere die ", "I accept the ")}<a href={legalHref("/agb")} target="_blank" rel="noreferrer" className="underline">AGB</a>{tr(" und habe die ", " and have read the ")}<a href={legalHref("/datenschutz")} target="_blank" rel="noreferrer" className="underline">{tr("Datenschutzerklärung", "privacy policy")}</a>{tr(" zur Kenntnis genommen.", ".")}{eu && <> {tr("Hinweise zum ", "Information about the ")}<a href={legalHref("/widerrufsrecht")} target="_blank" rel="noreferrer" className="underline">{tr(market === "AT" ? "Rücktrittsrecht" : "Widerrufsrecht", "right of withdrawal")}</a>.</>}</span>
             </label>
           )}
           <button type="submit" disabled={!quote || checking || openingSandbox} className="w-full rounded-xl bg-[#0A1F44] px-4 py-3 font-semibold text-white disabled:opacity-50">
