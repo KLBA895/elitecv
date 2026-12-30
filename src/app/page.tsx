@@ -16,19 +16,21 @@ type HomeSearchParams = Promise<{
 async function resolveHomeContext(searchParams: HomeSearchParams) {
   const actualMarket = resolveRequestMarket(await headers());
   const isDevelopment = process.env.NODE_ENV === "development";
-  // Only local previews accept language through a query parameter.
-  // Keep existing production URLs and language behavior unchanged.
-  const query: Awaited<HomeSearchParams> = isDevelopment ? await searchParams : {};
+  const isVercelPreview = process.env.VERCEL_ENV === "preview";
+  const canSimulateMarket = isDevelopment || isVercelPreview;
+  // Local development and isolated Vercel preview deployments may simulate
+  // a market through query parameters. Production domains never do.
+  const query: Awaited<HomeSearchParams> = canSimulateMarket ? await searchParams : {};
   const requestedLanguage = query.lang;
   if (requestedLanguage !== undefined && requestedLanguage !== "de" && requestedLanguage !== "en") {
     notFound();
   }
   const initialLanguage: Language = requestedLanguage === "en" ? "en" : "de";
 
-  // Permit explicit hostname simulation only in local development,
-  // and never override a recognized real domain.
+  // Permit explicit hostname simulation only in local development or an
+  // isolated Vercel preview, and never override a recognized real domain.
   let simulatedMarket = null as ReturnType<typeof getMarketFromHost>;
-  if (isDevelopment && actualMarket === null) {
+  if (canSimulateMarket && actualMarket === null) {
     const simulation = query.marketHost;
     if (simulation !== undefined) {
       if (typeof simulation !== "string") notFound();
@@ -41,7 +43,7 @@ async function resolveHomeContext(searchParams: HomeSearchParams) {
   // NOT a fallback market for the new payment API.
   const displayMarket = actualMarket ?? simulatedMarket ?? "CH";
   const allowMarketSelection =
-    isDevelopment && actualMarket === null && simulatedMarket === null;
+    canSimulateMarket && actualMarket === null;
 
   return { actualMarket, displayMarket, isDevelopment, allowMarketSelection, initialLanguage };
 }
@@ -114,7 +116,7 @@ export default async function HomePage({
         key={displayMarket + ":" + initialLanguage}
         initialMarket={displayMarket}
         initialLanguage={initialLanguage}
-        allowMarketSelection={false}
+        allowMarketSelection={allowMarketSelection}
       />
     );
   }
