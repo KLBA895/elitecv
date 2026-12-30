@@ -5,7 +5,8 @@
 ## Technische Nachweise
 - [x] Vercel-Preview erfolgreich für Commit 1f0b699 (Vertragskopie); DE/AT-Vorschau, DE-AGB, AT-Rücktrittsbelehrung HTTP 200; Release-Status `test`.
 - [x] 19 Offline-Regressionstests (Preise, Einwilligungen, Verifikation, E-Mail-Wiederholungen, Vertragsanlage). Datenbank und Versand in diesen Tests simuliert.
-- [ ] SMTP-Smoke-Test mit zwei fiktiven Vertragsanlagen an das eigene Postfach; tatsächlichen Eingang prüfen.
+- [x] SMTP-Smoke-Test: Vercel-Preview `dpl_CeGgDyVcwzuvcGQ6F1Qw8bDnG2mV`, Commit `9aec5d0`: tatsächlicher SMTP-Server hat die interne Nachricht mit zwei fiktiven Vertragsanlagen an info@elitecv.ch angenommen. Keine echte Bestellung, keine Zahlung.
+- [ ] Tatsächlicher Postfacheingang prüfen (Outlook-Suche lieferte noch keinen Treffer; Annahme durch SMTP ist kein Nachweis der Zustellung im Posteingang).
 - [ ] Durchgängiger Test mit isolierter Test-Datenbank und Test-Mailbox: Webhook, Order-Persistenz, Upload-Permissions, Vertragsstand, Zugangscode, Wiederholungen, fehlende Mail, Widerruf/Rücktritt und Rückerstattung.
 - [ ] Produktbeschreibungen, konkrete Lieferfristen, vollständige Verbraucherinformationen und englische Vertragskopie überprüfen; Generator-Laufzeit und digitale Dienstleistung ausdrücklich abgrenzen.
 - [ ] Bestellungen ohne vorzeitigen Leistungsbeginn ermöglichen oder rechtlich belastbare alternative Abwicklung bestätigen.
