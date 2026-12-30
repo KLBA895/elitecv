@@ -103,7 +103,7 @@ const sections: Record<Market, Record<Exclude<Page, "widerruf">, { title: string
   },
 };
 
-export default function MarketLegalPage({ market, page }: { market: Market; page: Page }) {
+export default function MarketLegalPage({ market, page, preview = false }: { market: Market; page: Page; preview?: boolean }) {
   const [formState, setFormState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [formError, setFormError] = useState("");
   const [pendingWithdrawal, setPendingWithdrawal] = useState<{name:string;email:string;orderReference:string;message:string} | null>(null);
@@ -125,6 +125,11 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
 
   async function confirmWithdrawal() {
     if (!pendingWithdrawal) return;
+    if (preview) {
+      setPendingWithdrawal(null);
+      setFormState("sent");
+      return;
+    }
     setFormState("sending");
     setFormError("");
     try {
@@ -146,11 +151,12 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
   return (
     <main className="min-h-screen bg-[#F7F8FA] text-[#0A1F44]">
       <div className="mx-auto w-full max-w-4xl px-6 py-16 sm:py-20">
-        <Link href={`/?market=${market}`} className="text-sm font-semibold text-[#8A6A22] hover:underline">← Zurück zur Startseite</Link>
+        <Link href={preview ? `/eu-preview?market=${market}` : "/"} className="text-sm font-semibold text-[#8A6A22] hover:underline">← Zurück zur Startseite</Link>
         <header className="mt-12">
+          {preview && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Testvorschau – Entwurf, keine Übermittlung von Erklärungen oder personenbezogenen Daten.</p>}
           <span className="inline-flex rounded-full bg-[#C9A95A]/15 px-4 py-2 text-sm font-semibold text-[#8A6A22]">{market === "DE" ? "Deutschland · Verbraucherinformationen" : "Österreich · Verbraucherinformationen"}</span>
           <h1 className="mt-6 text-4xl font-bold tracking-[-0.02em] sm:text-5xl">{pageTitle}</h1>
-          <p className="mt-5 text-sm text-[#0A1F44]/60">Gültig für Bestellungen über {market === "DE" ? "elitecv.de" : "elitecv.at"} · Stand: 30. Dezember 2026</p>
+          <p className="mt-5 text-sm text-[#0A1F44]/60">{preview ? "Entwurf für Bestellungen über" : "Gültig für Bestellungen über"} {market === "DE" ? "elitecv.de" : "elitecv.at"} · Stand: 30. Dezember 2026</p>
         </header>
 
         {page === "widerruf" ? (
@@ -159,7 +165,7 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
               <div>
                 <h2 className="text-xl font-bold text-[#0A1F44]">1. {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"}</h2>
                 <p className="mt-3">{market === "DE" ? "Sie haben das Recht, binnen 14 Tagen ohne Angabe von Gründen diesen Fernabsatzvertrag zu widerrufen. Die Frist beträgt 14 Tage ab dem Tag des Vertragsabschlusses bei Dienstleistungen." : "Sie haben das Recht, binnen 14 Tagen ohne Angabe von Gründen von diesem Fernabsatzvertrag zurückzutreten. Die Frist beträgt 14 Tage ab dem Tag des Vertragsabschlusses bei Dienstleistungen."} Zur Fristwahrung genügt die rechtzeitige Absendung Ihrer Erklärung.</p>
-                <p className="mt-3">Um Ihr Recht auszuüben, können Sie uns mittels einer eindeutigen Erklärung per E-Mail an {operator.email} oder über die untenstehende Online-Funktion informieren. Eine Begründung ist nicht erforderlich.</p>
+                <p className="mt-3">Um Ihr Recht auszuüben, können Sie uns mittels einer eindeutigen Erklärung per Post an Klaudio Batinić, EliteCV, Schulgutstrasse 1, 8953 Dietikon, Schweiz, per E-Mail an {operator.email} oder über die untenstehende Online-Funktion informieren. Eine Begründung ist nicht erforderlich.</p>
               </div>
               <div>
                 <h2 className="text-xl font-bold text-[#0A1F44]">2. Vorzeitiger Beginn einer Dienstleistung</h2>
@@ -167,28 +173,28 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
                 <p className="mt-3">Das {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"} erlischt bei entgeltlichen Dienstleistungen erst mit vollständiger Vertragserfüllung, wenn Sie zuvor ausdrücklich dem vorzeitigen Beginn zugestimmt und bestätigt haben, dass Sie den Verlust des Rechts bei vollständiger Erfüllung zur Kenntnis nehmen.</p>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-[#0A1F44]">3. Digitale Inhalte und Generator-Zugang</h2>
-                <p className="mt-3">Bei digitalen Inhalten, die nicht auf einem körperlichen Datenträger bereitgestellt werden, kann das {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"} unter den gesetzlichen Voraussetzungen bereits mit Beginn der Bereitstellung erlöschen. Dafür sind insbesondere Ihre ausdrückliche vorherige Zustimmung zum Beginn vor Ablauf der Frist, Ihre ausdrückliche Bestätigung der Kenntnis vom Rechtsverlust und die gesetzlich vorgeschriebene Vertragsbestätigung erforderlich.</p>
+                <h2 className="text-xl font-bold text-[#0A1F44]">3. Digitale Produkte und Generator-Zugang</h2>
+                <p className="mt-3">Bei digitalen Inhalten, die nicht auf einem körperlichen Datenträger bereitgestellt werden, kann das {market === "DE" ? "Widerrufsrecht" : "Rücktrittsrecht"} unter den gesetzlichen Voraussetzungen bereits mit Beginn der Bereitstellung erlöschen. Dafür sind insbesondere Ihre ausdrückliche vorherige Zustimmung zum Beginn vor Ablauf der Frist, Ihre ausdrückliche Bestätigung der Kenntnis vom Rechtsverlust und die gesetzlich vorgeschriebene Vertragsbestätigung erforderlich. Ein interaktiver Generator-Zugang führt nicht allein durch die Bereitstellung eines Zugangscodes automatisch zum Verlust Ihres Rechts.</p>
               </div>
               <div>
                 <h2 className="text-xl font-bold text-[#0A1F44]">4. Folgen des {market === "DE" ? "Widerrufs" : "Rücktritts"}</h2>
-                <p className="mt-3">Im Fall eines wirksamen {market === "DE" ? "Widerrufs" : "Rücktritts"} erstatten wir die erhaltenen Zahlungen nach Maßgabe der gesetzlichen Vorschriften. Haben Sie ausdrücklich den vorzeitigen Beginn einer Dienstleistung verlangt, kann für den bis zum Eingang Ihrer Erklärung erbrachten Teil ein gesetzlich vorgesehener anteiliger Betrag geschuldet sein. Gesetzliche Rechte bei mangelhaften oder nicht erbrachten Leistungen bleiben unberührt.</p>
+                <p className="mt-3">Im Fall eines wirksamen {market === "DE" ? "Widerrufs" : "Rücktritts"} erstatten wir die erhaltenen Zahlungen unverzüglich, spätestens binnen 14 Tagen ab Eingang Ihrer Erklärung. Wir nutzen grundsätzlich dasselbe Zahlungsmittel wie bei der ursprünglichen Zahlung. Eine andere Rückzahlungsart ist nur bei ausdrücklicher Vereinbarung zulässig und verursacht für Sie keine zusätzlichen Kosten. Haben Sie ausdrücklich den vorzeitigen Beginn einer Dienstleistung verlangt, kann für den bis zum Eingang Ihrer Erklärung erbrachten Teil ein gesetzlich vorgesehener anteiliger Betrag geschuldet sein. Gesetzliche Rechte bei mangelhaften oder nicht erbrachten Leistungen bleiben unberührt.</p>
               </div>
               <div>
                 <h2 className="text-xl font-bold text-[#0A1F44]">5. Mustererklärung</h2>
                 <p className="mt-3">An: Klaudio Batinić, EliteCV, Schulgutstrasse 1, 8953 Dietikon, Schweiz, {operator.email}.</p>
-                <p className="mt-2">{market === "DE" ? "Hiermit widerrufe ich den von mir abgeschlossenen Vertrag über folgende Dienstleistung:" : "Hiermit trete ich von dem von mir abgeschlossenen Vertrag über folgende Dienstleistung zurück:"} [Bestellung/Leistung]. Bestellt am: [Datum]. Name des Verbrauchers: [Name]. E-Mail-Adresse: [E-Mail]. Datum: [Datum].</p>
+                <p className="mt-2">{market === "DE" ? "Hiermit widerrufe ich den von mir abgeschlossenen Vertrag über folgende Dienstleistung:" : "Hiermit trete ich von dem von mir abgeschlossenen Vertrag über folgende Dienstleistung zurück:"} [Bestellung/Leistung]. Bestellt am: [Datum]. Name des Verbrauchers: [Name]. Anschrift des Verbrauchers: [Anschrift]. Datum: [Datum]. Unterschrift: [nur bei Erklärung auf Papier].</p>
               </div>
               <div className="border-t border-[#0A1F44]/10 pt-7">
-                <h2 className="text-xl font-bold text-[#0A1F44]">6. Online-Vertrag widerrufen</h2>
-                <p className="mt-3">Sie können Ihre Erklärung auch über diese Funktion elektronisch übermitteln. Nach erfolgreicher Übermittlung erhalten Sie unverzüglich eine Eingangsbestätigung per E-Mail.</p>
+                <h2 className="text-xl font-bold text-[#0A1F44]">6. {market === "DE" ? "Vertrag widerrufen" : "Vom Vertrag zurücktreten"}</h2>
+                <p className="mt-3">{preview ? "Sie können den Ablauf mit vorausgefüllten Testangaben ausprobieren. Es wird keine Nachricht versendet." : "Sie können Ihre Erklärung auch über diese Funktion elektronisch übermitteln. Nach erfolgreicher Übermittlung erhalten Sie unverzüglich eine Eingangsbestätigung per E-Mail."}</p>
                 <form onSubmit={prepareWithdrawal} className="mt-5 space-y-4">
-                  <label className="block text-sm font-semibold">Vollständiger Name<input name="name" required maxLength={160} autoComplete="name" className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
-                  <label className="block text-sm font-semibold">E-Mail-Adresse<input name="email" required type="email" maxLength={254} autoComplete="email" className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
-                  <label className="block text-sm font-semibold">Bestellnummer / Vertragsreferenz<input name="orderReference" required maxLength={100} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
-                  <label className="block text-sm font-semibold">Zusätzliche Angaben (optional)<textarea name="message" maxLength={2000} rows={3} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
-                  <button type="submit" disabled={Boolean(pendingWithdrawal) || formState === "sending"} className="rounded-xl bg-[#0A1F44] px-6 py-3 font-semibold text-white disabled:opacity-50">Weiter zur Widerrufsbestätigung</button>
-                  {pendingWithdrawal && <div className="rounded-xl border border-[#0A1F44]/15 bg-[#F7F8FA] p-4 text-sm"><p className="font-bold">Bitte bestätigen Sie Ihre Erklärung.</p><p className="mt-2">Vertrag: {pendingWithdrawal.orderReference}</p><p>Name: {pendingWithdrawal.name}</p><p>E-Mail für die Eingangsbestätigung: {pendingWithdrawal.email}</p><p className="mt-2">Mit dem nächsten Schritt wird Ihre {market === "DE" ? "Widerrufserklärung" : "Rücktrittserklärung"} verbindlich übermittelt.</p><button type="button" onClick={confirmWithdrawal} disabled={formState === "sending"} className="mt-4 rounded-xl bg-[#0A1F44] px-6 py-3 font-semibold text-white disabled:opacity-50">{formState === "sending" ? "Wird übermittelt …" : "Widerruf bestätigen"}</button></div>}{formState === "sent" && <p role="status" className="text-sm text-emerald-700">Ihre Erklärung wurde übermittelt. Eine Eingangsbestätigung mit Inhalt sowie Eingangszeitpunkt wurde an Ihre E-Mail-Adresse gesendet.</p>}
+                  <label className="block text-sm font-semibold">Vollständiger Name<input name="name" required maxLength={160} autoComplete={preview ? "off" : "name"} defaultValue={preview ? "Testperson EliteCV" : undefined} readOnly={preview} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
+                  <label className="block text-sm font-semibold">E-Mail-Adresse<input name="email" required type="email" maxLength={254} autoComplete={preview ? "off" : "email"} defaultValue={preview ? "test@example.com" : undefined} readOnly={preview} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
+                  <label className="block text-sm font-semibold">Bestellnummer oder andere Angaben zur Vertragsidentifizierung<input name="orderReference" required maxLength={100} defaultValue={preview ? "TEST-ELITECV-001" : undefined} readOnly={preview} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
+                  <label className="block text-sm font-semibold">Zusätzliche Angaben (optional)<textarea name="message" maxLength={2000} rows={3} defaultValue={preview ? "Fiktive Testerklärung" : undefined} readOnly={preview} className="mt-1 w-full rounded-lg border border-[#0A1F44]/20 p-3 font-normal" /></label>
+                  <button type="submit" disabled={Boolean(pendingWithdrawal) || formState === "sending"} className="rounded-xl bg-[#0A1F44] px-6 py-3 font-semibold text-white disabled:opacity-50">{market === "DE" ? "Weiter zur Widerrufsbestätigung" : "Weiter zur Rücktrittsbestätigung"}</button>
+                  {pendingWithdrawal && <div className="rounded-xl border border-[#0A1F44]/15 bg-[#F7F8FA] p-4 text-sm"><p className="font-bold">Bitte bestätigen Sie Ihre Erklärung.</p><p className="mt-2">Vertrag: {pendingWithdrawal.orderReference}</p><p>Name: {pendingWithdrawal.name}</p><p>E-Mail für die Eingangsbestätigung: {pendingWithdrawal.email}</p><p className="mt-2">{preview ? "Nur Test: keine Erklärung wird übermittelt." : `Mit dem nächsten Schritt wird Ihre ${market === "DE" ? "Widerrufserklärung" : "Rücktrittserklärung"} verbindlich übermittelt.`}</p><button type="button" onClick={confirmWithdrawal} disabled={formState === "sending"} className="mt-4 rounded-xl bg-[#0A1F44] px-6 py-3 font-semibold text-white disabled:opacity-50">{formState === "sending" ? "Wird übermittelt …" : market === "DE" ? "Widerruf bestätigen" : "Rücktritt bestätigen"}</button><button type="button" disabled={formState === "sending"} onClick={() => { setPendingWithdrawal(null); setFormState("idle"); }} className="ml-3 underline">Angaben bearbeiten</button></div>}{formState === "sent" && <p role="status" className="text-sm text-emerald-700">{preview ? "Testablauf erfolgreich abgeschlossen. Es wurden keine Daten übertragen und keine E-Mails verschickt." : "Ihre Erklärung wurde übermittelt. Eine Eingangsbestätigung mit Inhalt sowie Eingangszeitpunkt wurde an Ihre E-Mail-Adresse gesendet."}</p>}
                   {formState === "error" && <p role="alert" className="text-sm text-red-700">{formError}</p>}
                 </form>
               </div>
@@ -213,7 +219,7 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
           <Link href={`/agb?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">AGB</Link>
           <Link href={`/impressum?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">Impressum</Link>
           <Link href={`/datenschutz?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">Datenschutz</Link>
-          <Link href={`/widerrufsrecht?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">Vertrag widerrufen</Link>
+          <Link href={`/widerrufsrecht?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">{market === "DE" ? "Vertrag widerrufen" : "Vom Vertrag zurücktreten"}</Link>
         </nav>
       </div>
     </main>
