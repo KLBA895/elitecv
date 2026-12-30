@@ -81,6 +81,7 @@ test("live guard requires production, both opt-ins, live-key shape and real mark
 }));
 
 // Fulfillment integration with a simulated database implementing the RPC contract.
+const { createEuContractSnapshot } = await import("../src/lib/eu-contract-snapshot.ts");
 const { fulfillEuOrderWithDependencies } = await import("../src/lib/eu-fulfillment-core.ts");
 function fulfillmentFixture(overrides={}) {
   const fixed=Date.parse("2026-12-30T14:00:00Z");
@@ -88,7 +89,7 @@ function fulfillmentFixture(overrides={}) {
   const order={id,order_number:42,market:"DE",catalog_version:"eu-2027-v2",currency:"EUR",total_cents:3900,plan_key:"generatorProfessional",payment_status:"paid",interface_language:"de",document_language:"de",cover_letter_languages:[],customer_id:"customer-test",stripe_session_id:"cs_live_FAKE_TEST_ONLY",...overrides.order};
   const tables={
     service_orders:{data:order},customers:{data:{first_name:"Test",last_name:"Person",email:"customer@example.invalid"}},
-    eu_live_order_details:{data:{details:{earlyServiceStart:"yes",acknowledgeRightLoss:"yes",legalConsentVersion:"eu-2026-12-30-v1"},terms_accepted_at:"2026-12-30T12:00:00Z",expected_file_count:0,...overrides.details}},
+    eu_live_order_details:{data:{details:{earlyServiceStart:"yes",acknowledgeRightLoss:"yes",legalConsentVersion:"eu-2026-12-30-v1",contractSnapshot:createEuContractSnapshot(order.market==="AT"?"AT":"DE",prepareStripeOrder(order.market==="AT"?"AT":"DE",{...base,plan:order.plan_key==="professional"?"professional":"generatorProfessional",interfaceLanguage:order.interface_language}).quote)},terms_accepted_at:"2026-12-30T12:00:00Z",expected_file_count:0,...overrides.details}},
     order_documents:{count:overrides.documents??0},
     order_items:{data:overrides.items??[{product_key:order.plan_key,quantity:1,total_cents:order.total_cents}]},
   };
@@ -146,4 +147,24 @@ test("SMTP failure and retry sends missing internal message only and preserves e
 test("concurrent webhook retries cannot send duplicate messages",async()=>{
   const f=fulfillmentFixture();await Promise.allSettled([f.run(),f.run()]);await f.run();
   assert.equal(f.count(),1);assert.equal(f.messages.length,2);
+});
+
+test("DE and AT confirmations attach the stored contract including terms, withdrawal model and consent",async()=>{
+  for(const market of ["DE","AT"]){
+    const f=fulfillmentFixture({order:{market}});await f.run();
+    const file=f.messages[0].attachments[0];
+    assert.match(file.filename,new RegExp("EliteCV-Vertrag-"+market+"-42"));
+    for(const term of ["Allgemeine Geschäftsbedingungen","14 Tagen","info@elitecv.ch","Bestellt am:","2026-12-30T12:00:00Z","Gesamtpreis:"])assert.ok(file.content.includes(term),term);
+    assert.ok(file.content.includes(market==="DE"?"Muster-Widerrufsformular":"Muster-Rücktrittsformular"));
+    assert.equal(f.messages[1].attachments,undefined);assert.ok(!f.messages[1].text.includes("contractSnapshot"));
+  }
+});
+test("missing or foreign-market stored contract blocks fulfillment before permanent effects",async()=>{
+  for(const contractSnapshot of [undefined,"EliteCV | AT | eu-contract-2026-12-30-v1\n"+"x".repeat(2000)]){
+    const f=fulfillmentFixture({details:{details:{earlyServiceStart:"yes",acknowledgeRightLoss:"yes",legalConsentVersion:"eu-2026-12-30-v1",contractSnapshot}}});
+    await assert.rejects(f.run(),/snapshot missing/);assert.equal(f.calls.length,0);assert.equal(f.messages.length,0);
+  }
+});
+test("browser cannot inject a contract snapshot",()=>{
+  assert.throws(()=>normalizeEuOrderDetails({...consent,contractSnapshot:"forged"},0,quote));
 });

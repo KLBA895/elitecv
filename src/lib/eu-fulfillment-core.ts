@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SendMailOptions } from "nodemailer";
+import { EU_CONTRACT_COPY_VERSION } from "@/lib/eu-contract-snapshot";
 import { EU_IMMEDIATE_CONSENT_VERSION } from "@/lib/eu-order-details";
 import { PRODUCTS, PLAN_KEYS, getProductForMarket } from "@/lib/eu-preview-products";
 import { MARKETS } from "@/lib/markets";
@@ -65,6 +66,11 @@ export async function fulfillEuOrderWithDependencies(orderId: string, dependenci
       details.legalConsentVersion === EU_IMMEDIATE_CONSENT_VERSION &&
       typeof detailResult.data.terms_accepted_at === "string" &&
       Number.isFinite(Date.parse(detailResult.data.terms_accepted_at)) && Date.parse(detailResult.data.terms_accepted_at) <= now();
+  const contractSnapshot = details.contractSnapshot;
+  if (typeof contractSnapshot !== "string" || contractSnapshot.length < 1000 ||
+      !contractSnapshot.startsWith("EliteCV | " + market + " | " + EU_CONTRACT_COPY_VERSION + "\n")) {
+    throw new Error("Accepted contract snapshot missing; manual review required");
+  }
   if (!earlyConsent) throw new Error("Explicit early-service consent not verified; manual review required");
   const docs = await db.from("order_documents").select("id",{count:"exact",head:true}).eq("order_id",orderId);
   if (docs.error || !Number.isInteger(docs.count) || docs.count !== detailResult.data.expected_file_count) throw new Error("Document count mismatch");
@@ -110,6 +116,12 @@ export async function fulfillEuOrderWithDependencies(orderId: string, dependenci
     replyTo: "info@elitecv.ch",
     messageId: `<elitecv-eu-${orderId}-customer@elitecv.ch>`,
     to:customer.email,
+    attachments: [{
+      filename: `EliteCV-Vertrag-${market}-${order.order_number}.txt`,
+      content: contractSnapshot + "\n\n" + (lang === "de" ? "Bestellung Nr. " : "Order no. ") + order.order_number +
+        "\n" + name + "\n" + customer.email + consentSummary,
+      contentType: "text/plain; charset=utf-8",
+    }],
     subject:lang === "de" ? `EliteCV – Bestellung Nr. ${order.order_number} bestätigt`
       : `EliteCV – order no. ${order.order_number} confirmed`,
     text:lang === "de" ? `Guten Tag ${name}\n\nVielen Dank für Ihre Bestellung. Ihre Zahlung wurde bestätigt.\n\nBestellung Nr. ${order.order_number}\n${orderLabel}\n${prices}\n\nGesamtbetrag: ${total}\nDokumentsprache: ${order.document_language.toUpperCase()}${languages ? "\nMotivationsschreiben: "+languages.toUpperCase() : ""}\n${consentSummary}${withdrawalInfo}${generatorText}\nFreundliche Grüsse\nEliteCV\n${baseUrl}`
@@ -118,7 +130,7 @@ export async function fulfillEuOrderWithDependencies(orderId: string, dependenci
 
 
 
-  const detailText = Object.entries(details).filter(([,v]) => typeof v === "string" && v).map(([k,v]) => `${k}: ${v}`).join("\n\n");
+  const detailText = Object.entries(details).filter(([k,v]) => k !== "contractSnapshot" && typeof v === "string" && v).map(([k,v]) => `${k}: ${v}`).join("\n\n");
   await sendOnce(db,orderId,"internal",() => sendMail({
     to:recipient,replyTo:customer.email,
     messageId: `<elitecv-eu-${orderId}-internal@elitecv.ch>`,

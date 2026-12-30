@@ -2,6 +2,7 @@ import { getEuLiveOriginMarket } from "@/lib/eu-live-guard";
 import { MARKETS } from "@/lib/markets";
 import { stripe } from "@/lib/stripe";
 import { euLiveDb,normalizeEuOrderDetails,persistEuOrderDetails,verifyEuOrderDocuments } from "@/lib/eu-live";
+import { createEuContractSnapshot } from "@/lib/eu-contract-snapshot";
 import { prepareStripeOrder } from "@/lib/eu-live-order";
 import { createServiceOrder } from "@/lib/eu-order-service";
 export const runtime="nodejs";
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.idempotencyKey)) return reply({success:false},400);
     const {quote,lineItems}=prepareStripeOrder(market,body.selection);
     const details=normalizeEuOrderDetails(body.details,body.uploadCount,quote);
+    // Server-generated at checkout; client cannot supply or replace this copy.
+    details.fields.contractSnapshot = createEuContractSnapshot(market,quote);
     const order=await createServiceOrder(market,body.customer,body.selection,body.idempotencyKey);
     if(body.stage==="prepare") {
       await persistEuOrderDetails(order.orderId,details,market);
