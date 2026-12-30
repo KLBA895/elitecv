@@ -79,3 +79,71 @@ test("live guard requires production, both opt-ins, live-key shape and real mark
   process.env.ELITECV_EU_LEGAL_READY="no";assert.equal(getEuLiveMarket(h),null);
   process.env.ELITECV_EU_LEGAL_READY="yes";process.env.STRIPE_SECRET_KEY="sk_test_FAKE_TEST_ONLY";assert.equal(getEuLiveMarket(h),null);
 }));
+
+// Fulfillment integration with a simulated database implementing the RPC contract.
+const { fulfillEuOrderWithDependencies } = await import("../src/lib/eu-fulfillment-core.ts");
+function fulfillmentFixture(overrides={}) {
+  const fixed=Date.parse("2026-12-30T14:00:00Z");
+  const id="11111111-1111-4111-8111-111111111111";
+  const order={id,order_number:42,market:"DE",catalog_version:"eu-2027-v2",currency:"EUR",total_cents:3900,plan_key:"generatorProfessional",payment_status:"paid",interface_language:"de",document_language:"de",cover_letter_languages:[],customer_id:"customer-test",stripe_session_id:"cs_live_FAKE_TEST_ONLY",...overrides.order};
+  const tables={
+    service_orders:{data:order},customers:{data:{first_name:"Test",last_name:"Person",email:"customer@example.invalid"}},
+    eu_live_order_details:{data:{details:{earlyServiceStart:"yes",acknowledgeRightLoss:"yes",legalConsentVersion:"eu-2026-12-30-v1"},terms_accepted_at:"2026-12-30T12:00:00Z",expected_file_count:0,...overrides.details}},
+    order_documents:{count:overrides.documents??0},
+    order_items:{data:overrides.items??[{product_key:order.plan_key,quantity:1,total_cents:order.total_cents}]},
+  };
+  let prepared=null, entitlementCount=0, codeCount=0;
+  const calls=[],messages=[],claims=new Map();
+  let failAudience=overrides.failAudience;
+  const db={
+    from(table){return {select(){return this},eq(){return {maybeSingle:async()=>tables[table],then(resolve,reject){return Promise.resolve(tables[table]).then(resolve,reject)}}}}},
+    async rpc(name,args){
+      calls.push({name,args});
+      switch(name){
+        case "prepare_eu_live_fulfillment":
+          if(!prepared){prepared={accessCode:args.p_access_code,expiresAt:args.p_expires_at};if(prepared.accessCode)entitlementCount++;}
+          return {data:prepared};
+        case "claim_eu_live_mail":{
+          const current=claims.get(args.p_audience);
+          if(current==="sent")return {data:"sent"};
+          if(current==="busy")return {data:"busy"};
+          claims.set(args.p_audience,"busy");return {data:"claimed"};
+        }
+        case "finish_eu_live_mail":
+          claims.set(args.p_audience,args.p_sent?"sent":"idle");return {data:true};
+        default:throw Error("Unexpected RPC "+name);
+      }
+    }
+  };
+  const deps={db,now:()=>fixed,contactTo:"internal@example.invalid",smtpFromDE:"de@example.invalid",smtpFromAT:"at@example.invalid",
+    generateAccessCode:()=>"FAKE-CODE-"+(++codeCount),hashAccessCode:code=>"fake-hash:"+code,
+    sendMail:async mail=>{const audience=mail.to==="internal@example.invalid"?"internal":"customer";if(failAudience===audience){failAudience=null;throw Error("Simulated SMTP failure");}messages.push(mail);return {};},
+  };
+  return {run:()=>fulfillEuOrderWithDependencies(id,deps),calls,messages,count:()=>entitlementCount,claims};
+}
+test("DE paid generator creates one entitlement and two messages; replay sends none",async()=>{
+  const f=fulfillmentFixture();await f.run();await f.run();
+  assert.equal(f.count(),1);assert.equal(f.messages.length,2);
+  const customer=f.messages[0];assert.equal(customer.to,"customer@example.invalid");assert.equal(customer.from,"de@example.invalid");assert.match(customer.text,/FAKE-CODE-1/);assert.match(customer.text,/elitecv\.de\/widerrufsrecht/);
+  assert.ok(!f.messages[1].text.includes("FAKE-CODE-1"));assert.notEqual(customer.messageId,f.messages[1].messageId);
+});
+test("AT paid personal service: correct market, English confirmation, no code",async()=>{
+  const f=fulfillmentFixture({order:{market:"AT",plan_key:"professional",total_cents:21900,interface_language:"en"},documents:1,details:{expected_file_count:1}});
+  await f.run();assert.equal(f.count(),0);assert.equal(f.messages.length,2);assert.equal(f.messages[0].from,"at@example.invalid");assert.match(f.messages[0].text,/Your payment has been confirmed/);assert.match(f.messages[0].text,/elitecv\.at\/widerrufsrecht/);assert.ok(!f.messages[0].text.includes("FAKE-CODE"));
+});
+test("unpaid, test-session, CH, wrong amount and wrong consent cannot trigger provisioning",async()=>{
+  const cases=[
+    {order:{payment_status:"pending"}},{order:{stripe_session_id:"cs_test_FAKE"}},{order:{market:"CH"}},{order:{currency:"CHF"}},
+    {order:{plan_key:"generatorExecutive"}},{details:{details:{earlyServiceStart:"no"}}},{details:{terms_accepted_at:"invalid"}},
+    {documents:1},{items:[{product_key:"generatorProfessional",quantity:1,total_cents:1}]}
+  ];
+  for(const config of cases){const f=fulfillmentFixture(config);await assert.rejects(f.run());assert.equal(f.calls.length,0);assert.equal(f.messages.length,0);assert.equal(f.count(),0);}
+});
+test("SMTP failure and retry sends missing internal message only and preserves entitlement",async()=>{
+  const f=fulfillmentFixture({failAudience:"internal"});await assert.rejects(f.run(),/delivery failed/);
+  assert.equal(f.messages.length,1);await f.run();assert.equal(f.messages.length,2);assert.equal(f.count(),1);assert.deepEqual([...f.claims.values()],["sent","sent"]);
+});
+test("concurrent webhook retries cannot send duplicate messages",async()=>{
+  const f=fulfillmentFixture();await Promise.allSettled([f.run(),f.run()]);await f.run();
+  assert.equal(f.count(),1);assert.equal(f.messages.length,2);
+});
