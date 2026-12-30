@@ -598,8 +598,7 @@ export default function EliteCVHome({
       : baseContent.leistungen,
     legalLinks: isDachPreview
       ? [
-          ...((displayMarket === "CH" || euLiveMode) ? baseContent.legalLinks.filter((link) =>
-            ["/impressum", "/datenschutz", "/agb", "/widerrufsrecht"].includes(link.href)) : []),
+          ...baseContent.legalLinks.filter((link) => ["/impressum", "/datenschutz", "/agb", "/widerrufsrecht"].includes(link.href)),
           { label: lang === "de" ? "Ratgeber" : "Guides", href: guideHref },
           { label: "FAQ", href: "#faq" },
           { label: lang === "de" ? "Kontakt" : "Contact", href: "#kontakt" },
