@@ -146,7 +146,7 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
   return (
     <main className="min-h-screen bg-[#F7F8FA] text-[#0A1F44]">
       <div className="mx-auto w-full max-w-4xl px-6 py-16 sm:py-20">
-        <Link href="/" className="text-sm font-semibold text-[#8A6A22] hover:underline">← Zurück zur Startseite</Link>
+        <Link href={`/?market=${market}`} className="text-sm font-semibold text-[#8A6A22] hover:underline">← Zurück zur Startseite</Link>
         <header className="mt-12">
           <span className="inline-flex rounded-full bg-[#C9A95A]/15 px-4 py-2 text-sm font-semibold text-[#8A6A22]">{market === "DE" ? "Deutschland · Verbraucherinformationen" : "Österreich · Verbraucherinformationen"}</span>
           <h1 className="mt-6 text-4xl font-bold tracking-[-0.02em] sm:text-5xl">{pageTitle}</h1>
@@ -210,10 +210,10 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
           </section>
         )}
         <nav className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm">
-          <Link href="/agb" className="font-semibold text-[#8A6A22] hover:underline">AGB</Link>
-          <Link href="/impressum" className="font-semibold text-[#8A6A22] hover:underline">Impressum</Link>
-          <Link href="/datenschutz" className="font-semibold text-[#8A6A22] hover:underline">Datenschutz</Link>
-          <Link href="/widerrufsrecht" className="font-semibold text-[#8A6A22] hover:underline">Vertrag widerrufen</Link>
+          <Link href={`/agb?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">AGB</Link>
+          <Link href={`/impressum?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">Impressum</Link>
+          <Link href={`/datenschutz?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">Datenschutz</Link>
+          <Link href={`/widerrufsrecht?market=${market}`} className="font-semibold text-[#8A6A22] hover:underline">Vertrag widerrufen</Link>
         </nav>
       </div>
     </main>
