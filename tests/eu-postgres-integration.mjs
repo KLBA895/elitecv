@@ -88,7 +88,11 @@ try {
     CREATE TABLE public.cv_access_codes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),code_hash text UNIQUE NOT NULL,
       customer_email text NOT NULL,access_level text NOT NULL,english_access boolean,cover_letter_access boolean,
       professional_layout_access boolean,executive_layout_access boolean,expires_at timestamptz,is_active boolean,max_usage_count integer,notes text);`);
-  for(const name of migrations)await db.exec(await readFile(new URL("../supabase/migrations/"+name,import.meta.url),"utf8"));
+  for(const name of migrations){
+    const sql=await readFile(new URL("../supabase/migrations/"+name,import.meta.url),"utf8");
+    // Historical Windows PowerShell files have a UTF-8 BOM. Strip only the encoding marker.
+    await db.exec(sql.replace(/^\uFEFF/,""));
+  }
   assert.equal(await scalar("SELECT public FROM storage.buckets WHERE id='elitecv-order-documents'"),false);
   for(const role of ["anon","authenticated"]){
     for(const table of ["eu_live_order_details","eu_live_upload_intents","eu_live_order_fulfillments"]){
@@ -130,4 +134,4 @@ try {
   }
   assert.equal(await scalar("SELECT count(*)::int FROM public.service_orders"),2);
   console.log("[eu-pg] PASS: isolated PostgreSQL suite; no external payments, emails or database writes");
-}finally{await db.close();}
+}catch(error){console.error("[eu-pg] FAIL:",error?.message??"Unknown error");process.exitCode=1;}finally{await db.close();}
