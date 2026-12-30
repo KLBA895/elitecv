@@ -20,10 +20,11 @@ export function normalizeEuOrderDetails(value: unknown, uploadCount: unknown, qu
     throw new Error("Invalid order details");
   }
   const input = value as Record<string, unknown>;
-  if (input.acceptedTerms !== true || Object.keys(input).some(
-    k => k !== "acceptedTerms" && !Object.prototype.hasOwnProperty.call(detailLimits, k)
+  if (input.acceptedTerms !== true || input.earlyServiceStart !== true || input.acknowledgeRightLoss !== true || Object.keys(input).some(
+    k => !["acceptedTerms","earlyServiceStart","acknowledgeRightLoss"].includes(k) && !Object.prototype.hasOwnProperty.call(detailLimits, k)
   )) throw new Error("Invalid order details");
-  const details: Record<string, string> = {};
+  // The timestamp is persisted separately as terms_accepted_at by the server.
+  const details: Record<string, string> = { earlyServiceStart: "yes", acknowledgeRightLoss: "yes", legalConsentVersion: "eu-2026-12-30-v1" };
   for (const [field, max] of Object.entries(detailLimits)) {
     const v = input[field];
     if (v === undefined) continue;
