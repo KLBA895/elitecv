@@ -105,8 +105,17 @@ export default async function HomePage({
     await resolveHomeContext(searchParams);
 
 
-  if (getEuLiveMarket(await headers()) && (displayMarket === "DE" || displayMarket === "AT")) {
-    return <EuPreviewHome key={displayMarket+":"+initialLanguage} initialMarket={displayMarket} initialLanguage={initialLanguage} allowMarketSelection={false}/>;
+  // Always render the EUR-aware DACH storefront on the DE and AT domains.
+  // The release guard inside the storefront keeps ordering disabled until EU live checkout is approved.
+  if (displayMarket === "DE" || displayMarket === "AT") {
+    return (
+      <EuPreviewHome
+        key={displayMarket + ":" + initialLanguage}
+        initialMarket={displayMarket}
+        initialLanguage={initialLanguage}
+        allowMarketSelection={false}
+      />
+    );
   }
   return (
     <EliteCVHome
