@@ -276,11 +276,17 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
       jobLink: value("jobLink"), linkedinUrl: value("linkedinUrl"),
       interviewDate: value("interviewDate"), message: value("message"),
       acceptedTerms: data.get("acceptTerms") === "on",
+      ...(eu ? { earlyServiceStart: data.get("earlyServiceStart") === "on", acknowledgeRightLoss: data.get("acknowledgeRightLoss") === "on" } : {}),
     };
     if (liveCheckout && (!details.acceptedTerms || liveFiles.length > 10 ||
         liveFiles.some(x => x.file.size > 10485760 || x.file.size < 1) ||
         liveFiles.reduce((sum,x) => sum+x.file.size,0) > 31457280)) {
       setError(tr("Bitte bestätigen Sie die Bedingungen und beachten Sie das Dateilimit (10 Dateien, 10 MB je Datei, 30 MB gesamt).", "Please accept the terms and respect the upload limits (10 files, 10 MB each, 30 MB total)."));
+      return;
+    }
+
+    if (eu && liveCheckout && (details.earlyServiceStart !== true || details.acknowledgeRightLoss !== true)) {
+      setError(tr("Der Online-Checkout ist für einen ausdrücklich gewünschten frühen Leistungsbeginn vorgesehen. Wenn Sie erst nach Ablauf der 14-tägigen Frist starten möchten, kontaktieren Sie uns bitte vor der Bestellung.", "Online checkout is intended for an expressly requested early start. Contact us before ordering if you prefer to start after the 14-day period."));
       return;
     }
 
@@ -814,6 +820,15 @@ export default function OrderConfigurator({ market, language, plan, liveCheckout
               <input type="checkbox" name="acceptTerms" required={liveCheckout} className="mt-1 accent-[#0A1F44]" />
               <span>{tr("Ich akzeptiere die ", "I accept the ")}<a href={legalHref("/agb")} target="_blank" rel="noreferrer" className="underline">AGB</a>{tr(" und habe die ", " and have read the ")}<a href={legalHref("/datenschutz")} target="_blank" rel="noreferrer" className="underline">{tr("Datenschutzerklärung", "privacy policy")}</a>{tr(" zur Kenntnis genommen.", ".")}{eu && <> {tr("Hinweise zum ", "Information about the ")}<a href={legalHref("/widerrufsrecht")} target="_blank" rel="noreferrer" className="underline">{tr(market === "AT" ? "Rücktrittsrecht" : "Widerrufsrecht", "right of withdrawal")}</a>.</>}</span>
             </label>
+          )}
+          {eu && (
+            <fieldset className="mb-4 space-y-3 rounded-xl border border-[#0A1F44]/15 p-4 text-sm">
+              <legend className="px-1 font-semibold">{tr("Vorzeitiger Leistungsbeginn", "Early service start")}</legend>
+              <p>{tr("Die Online-Bestellung ist für einen gewünschten Beginn vor Ende der 14-tägigen Frist vorgesehen. Wenn Sie erst danach starten möchten, richten Sie Ihre Anfrage bitte ohne Zahlung an", "Online ordering is intended for a requested start before the end of the 14-day period. If you prefer to start after that period, please contact us without paying at")} <a href="mailto:info@elitecv.ch" className="underline">info@elitecv.ch</a>.</p>
+              <label className="flex items-start gap-2"><input type="checkbox" name="earlyServiceStart" className="mt-1 accent-[#0A1F44]" /><span>{tr("Ich verlange ausdrücklich, dass EliteCV vor Ablauf der 14-tägigen Frist mit der Dienstleistung beginnt.", "I expressly request EliteCV to start providing the service before the end of the 14-day period.")}</span></label>
+              <label className="flex items-start gap-2"><input type="checkbox" name="acknowledgeRightLoss" className="mt-1 accent-[#0A1F44]" /><span>{tr(market === "AT" ? "Mir ist bekannt, dass mein gesetzliches Rücktrittsrecht bei vollständiger Erbringung der Dienstleistung unter den gesetzlichen Voraussetzungen erlischt." : "Mir ist bekannt, dass mein gesetzliches Widerrufsrecht bei vollständiger Erbringung der Dienstleistung unter den gesetzlichen Voraussetzungen erlischt.", "I understand that my statutory right of withdrawal expires upon full performance of the service if the legal conditions are met.")}</span></label>
+              <p className="text-xs text-[#0A1F44]/70">{tr("Die blosse Zahlung oder Bereitstellung eines Generator-Zugangscodes ist kein automatischer Verzicht auf Verbraucherrechte.", "Payment or providing a generator access code alone does not automatically waive consumer rights.")}</p>
+            </fieldset>
           )}
           <button type="submit" disabled={!quote || checking || openingSandbox} className="w-full rounded-xl bg-[#0A1F44] px-4 py-3 font-semibold text-white disabled:opacity-50">
             {checking ? tr("Bestellung wird vorbereitet …", "Preparing order …") : liveCheckout ? tr("Weiter zur sicheren Zahlung", "Continue to secure payment") : tr("Testkonfiguration prüfen", "Check test configuration")}
