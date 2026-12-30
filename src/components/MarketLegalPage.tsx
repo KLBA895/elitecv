@@ -192,7 +192,7 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
                   {formState === "error" && <p role="alert" className="text-sm text-red-700">{formError}</p>}
                 </form>
               </div>
-              <p className="text-sm text-[#0A1F44]/65">Gesetzliche Grundlage: {law.withdrawal}; {market === "DE" ? "zusätzlich § 356a BGB" : "zusätzlich § 13a FAGG"}.</p>
+              <p className="text-sm text-[#0A1F44]/65">Gesetzliche Grundlage: {law.withdrawal}; {market === "DE" ? "elektronische Widerrufsfunktion: § 356a BGB; Dienstleistungen: § 356 Abs. 4 BGB; digitale Inhalte: § 356 Abs. 6 BGB" : "elektronische Rücktrittsfunktion: § 13a FAGG; Dienstleistungen und digitale Inhalte: § 18 Abs. 1 Z 1 und Z 11 FAGG"}.</p>
             </div>
           </section>
         ) : (
