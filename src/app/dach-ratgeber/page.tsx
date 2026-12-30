@@ -50,7 +50,7 @@ function guideHref(
 
 export default async function DachGuidePage({ searchParams }: { searchParams: SearchParams }) {
   // The new guides must not go live before the market rollout is approved.
-  if (process.env.NODE_ENV !== "development") notFound();
+  if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
 
   const query = await searchParams;
   const actualMarket = resolveRequestMarket(await headers());
