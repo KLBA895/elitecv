@@ -192,7 +192,7 @@ export default function MarketLegalPage({ market, page }: { market: Market; page
                   {formState === "error" && <p role="alert" className="text-sm text-red-700">{formError}</p>}
                 </form>
               </div>
-              <p className="text-sm text-[#0A1F44]/65">Gesetzliche Grundlage: {law.withdrawal}; für Deutschland zusätzlich insbesondere § 356a BGB, für Österreich § 13a FAGG.</p>
+              <p className="text-sm text-[#0A1F44]/65">Gesetzliche Grundlage: {law.withdrawal}; {market === "DE" ? "zusätzlich § 356a BGB" : "zusätzlich § 13a FAGG"}.</p>
             </div>
           </section>
         ) : (
