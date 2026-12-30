@@ -43,8 +43,11 @@ export async function POST(request: Request) {
     const receivedAt = new Date().toISOString();
     const country = market === "DE" ? "Deutschland" : "Österreich";
     const subject = `Widerruf/Rücktritt – ${country} – ${orderReference}`;
-    const declaration = market === "DE"\n      ? `Hiermit widerrufe ich den Vertrag mit der Referenz ${orderReference}.`\n      : `Hiermit trete ich vom Vertrag mit der Referenz ${orderReference} zurück.`;\n    const details = [
-      `Erklärung: ${declaration}`,\n      `Markt: ${country} (${market})`,
+    const declaration = market === "DE"
+      ? `Hiermit widerrufe ich den Vertrag mit der Referenz ${orderReference}.`\n      : `Hiermit trete ich vom Vertrag mit der Referenz ${orderReference} zurück.`;
+    const details = [
+      `Erklärung: ${declaration}`,
+      `Markt: ${country} (${market})`,
       `Name: ${name}`,
       `E-Mail: ${email}`,
       `Bestell-/Vertragsreferenz: ${orderReference}`,
