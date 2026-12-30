@@ -7,8 +7,8 @@ type Props = { searchParams: Promise<{ market?: string | string[] }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const market = await resolveLegalMarket(searchParams);
-  if (market === "DE") return { title: "Widerruf Deutschland | EliteCV", description: "Rechtliche Informationen für Bestellungen bei EliteCV in Deutschland." };
-  if (market === "AT") return { title: "Widerruf Österreich | EliteCV", description: "Rechtliche Informationen für Bestellungen bei EliteCV in Österreich." };
+  if (market === "DE") return { title: "Widerruf Deutschland | EliteCV", description: "Widerrufsbelehrung für Bestellungen bei EliteCV in Deutschland." };
+  if (market === "AT") return { title: "Rücktritt Österreich | EliteCV", description: "Rücktrittsbelehrung für Bestellungen bei EliteCV in Österreich." };
   return {};
 }
 
