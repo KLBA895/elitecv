@@ -205,3 +205,31 @@ test("EU checkout requires one matching active verified document per reserved sl
   assert.throws(()=>validateConfirmedEuDocuments(id,1,"upload",false,[intent],[doc]));
   assert.throws(()=>validateConfirmedEuDocuments(id,0,undefined,true,[],[]));
 });
+
+const {validEuPreviewSession}=await import("../src/lib/eu-preview-guard.ts");
+test("sandbox checkout and paid result bind mode, currency, market and exact amount",()=>{
+  for(const market of ["DE","AT"]){
+    const session={id:"cs_test_Fixture123",livemode:false,mode:"payment",status:"open",payment_status:"unpaid",
+      amount_total:21900,currency:"eur",metadata:{elitecv_mode:"eu-preview",market,currency:"EUR",total_cents:"21900"},
+      url:"https://checkout.stripe.com/c/pay/cs_test_Fixture123"};
+    assert.equal(validEuPreviewSession(session,market,"checkout",{totalCents:21900}),true);
+    assert.equal(validEuPreviewSession(session,market,"paid"),false);
+    const paid={...session,status:"complete",payment_status:"paid",url:null};
+    assert.equal(validEuPreviewSession(paid,market,"paid",{id:session.id}),true);
+    assert.equal(validEuPreviewSession(paid,market,"checkout"),false);
+    for(const patch of [{livemode:true},{id:"cs_live_Fixture123"},{mode:"subscription"},{currency:"chf"},
+      {amount_total:0},{amount_total:null},{amount_total:21901},{amount_total:21900.5},{metadata:null},
+      {metadata:{...session.metadata,market:market==="DE"?"AT":"DE"}},
+      {metadata:{...session.metadata,currency:"CHF"}},{metadata:{...session.metadata,elitecv_mode:"dach-production"}},
+      {metadata:{...session.metadata,total_cents:"2.19e4"}}]){
+      assert.equal(validEuPreviewSession({...session,...patch},market,"checkout"),false);
+      assert.equal(validEuPreviewSession({...paid,...patch},market,"paid"),false);
+    }
+    for(const url of ["https://checkout.stripe.com.evil.example","https://user@checkout.stripe.com","http://checkout.stripe.com",null]){
+      assert.equal(validEuPreviewSession({...session,url},market,"checkout"),false);
+    }
+    assert.equal(validEuPreviewSession(paid,market,"paid",{id:"cs_test_Other123"}),false);
+    assert.equal(validEuPreviewSession(session,market,"checkout",{totalCents:1}),false);
+    assert.equal(validEuPreviewSession({...paid,payment_status:"unpaid"},market,"paid"),false);
+  }
+});
