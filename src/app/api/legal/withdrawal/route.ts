@@ -9,18 +9,15 @@ function reply(data: unknown, status = 200) {
 }
 
 export async function POST(request: Request) {
+  // Preview and local deployments must never send real withdrawal emails.
+  if (process.env.VERCEL_ENV !== "production") return reply({ success: false, error: "Testvorschau: keine Übermittlung." }, 403);
   const originHeader = request.headers.get("origin");
   let origin: URL;
   try { origin = new URL(originHeader ?? ""); } catch { return reply({ success: false }, 403); }
   if (origin.protocol !== "https:" && process.env.NODE_ENV !== "development") return reply({ success: false }, 403);
   if (origin.host.toLowerCase() !== (request.headers.get("host") ?? "").toLowerCase()) return reply({ success: false }, 403);
 
-  const url = new URL(request.url);
-  let market = getMarketFromHost(request.headers.get("host"));
-  if (!market && process.env.VERCEL_ENV === "preview" && origin.hostname.endsWith(".vercel.app")) {
-    const requested = url.searchParams.get("market");
-    if (requested === "DE" || requested === "AT") market = requested;
-  }
+  const market = getMarketFromHost(request.headers.get("host"));
   if (market !== "DE" && market !== "AT") return reply({ success: false }, 404);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return reply({ success: false }, 415);
 
@@ -37,7 +34,7 @@ export async function POST(request: Request) {
         !orderReference || orderReference.length > 100 || message.length > 2000) {
       return reply({ success: false, error: "Bitte prüfen Sie Ihre Angaben." }, 400);
     }
-    const recipient = process.env.SMTP_USER?.trim();
+    const recipient = process.env.CONTACT_TO?.trim() || process.env.SMTP_USER?.trim();
     if (!recipient) return reply({ success: false, error: "Die Online-Funktion ist momentan nicht verfügbar. Bitte senden Sie Ihre Erklärung per E-Mail." }, 503);
 
     const receivedAt = new Date().toISOString();
