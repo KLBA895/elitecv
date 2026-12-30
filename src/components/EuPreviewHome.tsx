@@ -49,7 +49,7 @@ const content = {
     generatorNoticeLink: "Generator öffnen →",
     visualTag: "EliteCV Insights",
     visualTitle: "Profil-Performance",
-    visualGain: "+36% Klarheit",
+    visualGain: "Klar positioniert",
     whyTag: "Warum EliteCV?",
     whyText: [
       "EliteCV schreibt Lebensläufe nicht nur um.",
@@ -216,7 +216,7 @@ const content = {
     generatorNoticeLink: "Open generator →",
     visualTag: "EliteCV Insights",
     visualTitle: "Profile Performance",
-    visualGain: "+36% Clarity",
+    visualGain: "Clear positioning",
     whyTag: "Why EliteCV?",
     whyText: [
       "EliteCV does not just edit CVs.",
@@ -883,23 +883,23 @@ export default function EliteCVHome({
       </header>
 
       <main>
-        <section className="relative overflow-hidden border-b border-[#0A1F44]/10 bg-[radial-gradient(circle_at_top_right,_rgba(201,169,90,0.13),_transparent_42%),radial-gradient(circle_at_8%_18%,_rgba(10,31,68,0.1),_transparent_40%)]">
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(255,255,255,0.78),rgba(255,255,255,0.98))]" />
+        <section className="relative overflow-hidden border-b border-[#0A1F44]/10 bg-[#F6F7FA]">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_18%,rgba(201,169,90,0.18),transparent_35%),radial-gradient(ellipse_at_8%_88%,rgba(10,31,68,0.07),transparent_36%)]" />
 
-          <div className="relative mx-auto grid w-full max-w-7xl gap-14 px-6 pb-24 pt-14 md:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] md:items-center md:pt-20">
+          <div className="relative mx-auto grid w-full max-w-7xl gap-12 px-6 pb-24 pt-14 md:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] md:items-center md:gap-16 md:pb-28 md:pt-24">
             <div>
-              <p className="mb-6 text-xs font-semibold uppercase tracking-[0.24em] text-[#C9A95A]">
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#C9A95A]/35 bg-white/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#99772B] shadow-sm">
                 {t.heroTag}
               </p>
 
-              <h1 className="max-w-[14ch] text-4xl font-semibold leading-[1.04] tracking-[-0.03em] md:text-[3.7rem]">
+              <h1 className="max-w-[13ch] text-[2.65rem] font-semibold leading-[1.02] tracking-[-0.045em] text-[#081B35] sm:text-5xl md:text-[4.25rem]">
                 {t.heroTitle}
               </h1>
 
-              <p className="mt-7 max-w-[62ch] text-[1.05rem] leading-8 text-[#0A1F44]/72">
+              <p className="mt-7 max-w-[58ch] text-base leading-8 text-[#26364D]/78 md:text-[1.08rem]">
                 {t.heroText}
               </p>
-              <div id="generator-info" className="mt-8 max-w-[520px] rounded-2xl border border-[#C9A95A]/40 bg-gradient-to-r from-[#FFFCF5] to-white p-4 shadow-[0_10px_26px_-16px_rgba(201,169,90,0.25)] scroll-mt-24">
+              <div id="generator-info" className="mt-9 max-w-[520px] rounded-2xl border border-[#0A1F44]/10 bg-white p-5 shadow-[0_18px_48px_-28px_rgba(10,31,68,0.28)] scroll-mt-24">
                 <div className="flex flex-col items-start gap-4">
                   <div>
                     <span className="inline-flex items-center rounded-full bg-[#C9A95A] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white">
@@ -977,21 +977,21 @@ export default function EliteCVHome({
             </div>
 
             <div className="relative mx-auto w-full max-w-[560px]">
-              <div className="relative overflow-hidden rounded-[1.55rem] border border-[#0A1F44]/10 bg-white/90 p-4 shadow-[0_40px_80px_-40px_rgba(10,31,68,0.7)] backdrop-blur">
-                <div className="rounded-2xl border border-[#0A1F44]/10 bg-[linear-gradient(160deg,rgba(10,31,68,0.05),rgba(255,255,255,0.96))] p-6">
+              <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-white/90 p-3 shadow-[0_38px_90px_-38px_rgba(10,31,68,0.42)] backdrop-blur">
+                <div className="rounded-[1.5rem] bg-[#0A1F44] p-6 text-white md:p-7">
 
-                  <div className="mb-5 flex items-center justify-between border-b border-[#0A1F44]/10 pb-4">
+                  <div className="mb-6 flex items-center justify-between border-b border-white/15 pb-5">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#C9A95A]">
-                        ELITECV INSIGHTS
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E7C66F]">
+                        {t.visualTag}
                       </p>
 
-                      <p className="mt-2 text-xl font-semibold tracking-[-0.02em]">
+                      <p className="mt-2 text-xl font-semibold tracking-[-0.02em] text-white md:text-2xl">
                         {t.visualTitle}
                       </p>
                     </div>
 
-                    <span className="rounded-full border border-emerald-600/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700">
+                    <span className="rounded-full border border-[#E7C66F]/35 bg-[#E7C66F]/10 px-3 py-1.5 text-xs font-semibold text-[#F4D98F]">
                       {t.visualGain}
                     </span>
                   </div>
@@ -1035,17 +1035,17 @@ export default function EliteCVHome({
                     ).map((item) => (
                       <article
                         key={item.title}
-                        className="rounded-xl border border-[#0A1F44]/10 bg-white p-4 shadow-sm"
+                        className="rounded-xl border border-white/15 bg-white/[0.06] p-4 shadow-sm"
                       >
-                        <p className="text-xs uppercase tracking-[0.15em] text-[#0A1F44]/60">
+                        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#E7C66F]">
                           {item.title}
                         </p>
 
-                        <p className="mt-2 text-lg font-semibold">
+                        <p className="mt-2 text-lg font-semibold text-white">
                           {item.heading}
                         </p>
 
-                        <p className="mt-1 text-sm text-[#0A1F44]/62">
+                        <p className="mt-1 text-sm leading-6 text-white/70">
                           {item.text}
                         </p>
                       </article>
