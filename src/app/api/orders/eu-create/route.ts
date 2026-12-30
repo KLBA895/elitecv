@@ -45,7 +45,12 @@ export async function POST(request: Request) {
     if(!session.livemode || !session.id.startsWith("cs_live_") || session.status!=="open" ||
       session.currency!=="eur" || session.amount_total!==quote.totalCents || !session.url ||
       session.client_reference_id!==order.orderId || session.metadata?.order_id!==order.orderId ||
-      session.metadata?.market!==market || session.metadata?.catalog_version!==quote.catalogVersion) throw new Error("Stripe checkout mismatch");
+      session.metadata?.market!==market || session.metadata?.catalog_version!==quote.catalogVersion ||
+      session.metadata?.elitecv_mode!=="dach-production" || session.metadata?.plan!==quote.plan ||
+      session.metadata?.total_cents!==String(quote.totalCents) || session.mode!=="payment" ||
+      session.customer_email?.trim().toLowerCase()!==String(body.customer.email).trim().toLowerCase()) throw new Error("Stripe checkout mismatch");
+    const checkoutUrl=new URL(session.url);
+    if(checkoutUrl.origin!=="https://checkout.stripe.com" || checkoutUrl.username || checkoutUrl.password) throw new Error("Invalid Stripe checkout URL");
     const {data:updated,error}=await euLiveDb().from("service_orders").update({stripe_session_id:session.id})
       .eq("id",order.orderId).eq("market",market).eq("catalog_version",quote.catalogVersion)
       .eq("payment_status","pending").eq("order_status","draft").select("id").maybeSingle();
