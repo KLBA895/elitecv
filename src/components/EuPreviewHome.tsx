@@ -568,6 +568,7 @@ export default function EliteCVHome({
     return ()=>controller.abort();
   },[]);
   const displayMarket = isDachPreview && allowMarketSelection ? testMarket : initialMarket;
+  const legalHref = (path: string) => `${path}?market=${displayMarket}`;
   const marketCopy = getMarketHomeCopy(displayMarket, lang);
   const baseContent = content[lang];
   const guideQuery = new URLSearchParams({
@@ -598,7 +599,8 @@ export default function EliteCVHome({
       : baseContent.leistungen,
     legalLinks: isDachPreview
       ? [
-          ...baseContent.legalLinks.filter((link) => ["/impressum", "/datenschutz", "/agb", "/widerrufsrecht"].includes(link.href)),
+          ...baseContent.legalLinks.filter((link) => ["/impressum", "/datenschutz", "/agb"].includes(link.href)).map(link => ({...link, href: legalHref(link.href)})),
+          { label: lang === "de" ? (displayMarket === "AT" ? "Vom Vertrag zurücktreten" : "Vertrag widerrufen") : "Withdraw from contract", href: legalHref("/widerrufsrecht") },
           { label: lang === "de" ? "Ratgeber" : "Guides", href: guideHref },
           { label: "FAQ", href: "#faq" },
           { label: lang === "de" ? "Kontakt" : "Contact", href: "#kontakt" },
@@ -864,6 +866,7 @@ export default function EliteCVHome({
             {/*<a href="#login" className="rounded-md px-3 py-2 text-sm font-medium text-[#0A1F44]/78">{t.login}</a>*/}
           </div>
         </nav>
+        <div className="border-t border-[#0A1F44]/5 px-4 py-1 text-center text-xs"><Link href={legalHref("/widerrufsrecht")} className="font-semibold text-[#0A1F44] underline underline-offset-2">{lang === "de" ? (displayMarket === "AT" ? "Vom Vertrag zurücktreten" : "Vertrag widerrufen") : "Withdraw from contract"}</Link></div>
         {isDachPreview && (
           <nav aria-label={lang === "de" ? "Menü" : "Menu"} className="flex gap-1 overflow-x-auto border-t border-[#0A1F44]/5 px-4 py-2 lg:hidden">
             {t.nav.map((link) =>
@@ -1727,7 +1730,7 @@ export default function EliteCVHome({
                       <>
                         Ich akzeptiere die{" "}
                         <Link
-                          href="/agb"
+                          href={legalHref("/agb")}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-semibold text-[#0A1F44] underline decoration-[#C9A95A] decoration-2 underline-offset-2 hover:text-[#8A6A22]"
@@ -1736,7 +1739,7 @@ export default function EliteCVHome({
                         </Link>
                         , die{" "}
                         <Link
-                          href="/datenschutz"
+                          href={legalHref("/datenschutz")}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-semibold text-[#0A1F44] underline decoration-[#C9A95A] decoration-2 underline-offset-2 hover:text-[#8A6A22]"
@@ -1745,7 +1748,7 @@ export default function EliteCVHome({
                         </Link>{" "}
                         und die{" "}
                         <Link
-                          href="/widerrufsrecht"
+                          href={legalHref("/widerrufsrecht")}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-semibold text-[#0A1F44] underline decoration-[#C9A95A] decoration-2 underline-offset-2 hover:text-[#8A6A22]"
@@ -1758,7 +1761,7 @@ export default function EliteCVHome({
                       <>
                         I accept the{" "}
                         <Link
-                          href="/agb"
+                          href={legalHref("/agb")}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-semibold text-[#0A1F44] underline decoration-[#C9A95A] decoration-2 underline-offset-2 hover:text-[#8A6A22]"
@@ -1767,7 +1770,7 @@ export default function EliteCVHome({
                         </Link>
                         , the{" "}
                         <Link
-                          href="/datenschutz"
+                          href={legalHref("/datenschutz")}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-semibold text-[#0A1F44] underline decoration-[#C9A95A] decoration-2 underline-offset-2 hover:text-[#8A6A22]"
@@ -1776,7 +1779,7 @@ export default function EliteCVHome({
                         </Link>{" "}
                         and acknowledge the{" "}
                         <Link
-                          href="/widerrufsrecht"
+                          href={legalHref("/widerrufsrecht")}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-semibold text-[#0A1F44] underline decoration-[#C9A95A] decoration-2 underline-offset-2 hover:text-[#8A6A22]"
@@ -2207,7 +2210,7 @@ export default function EliteCVHome({
                     : "I have read the "}
 
                   <Link
-                    href="/datenschutz"
+                    href={legalHref("/datenschutz")}
                     className="font-semibold text-[#C9A95A] hover:underline"
                   >
                     {lang === "de"
