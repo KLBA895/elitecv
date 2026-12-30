@@ -74,20 +74,29 @@ export async function fulfillEuLiveOrder(orderId: string) {
       : `\nYour personal access code: ${accessCode}\nValid until: ${dateLabel}\n${baseUrl}/cv-generator\n`)
     : "";
   const languages = (order.cover_letter_languages ?? []).join(", ");
+  const detailResult = await db.from("eu_live_order_details").select("details,terms_accepted_at").eq("order_id",orderId).maybeSingle();
+  if (detailResult.error || !detailResult.data) throw new Error("Order details not available");
+  const details = detailResult.data.details as Record<string,unknown>;
+  const earlyConsent = details.earlyServiceStart === "yes" && details.acknowledgeRightLoss === "yes";
+  const consentSummary = earlyConsent ? (lang === "de"
+    ? "\nSie haben ausdrücklich den vorzeitigen Leistungsbeginn verlangt und bestätigt, dass das gesetzliche Recht bei vollständiger Erbringung unter den gesetzlichen Voraussetzungen erlischt.\nBestätigt am: " + detailResult.data.terms_accepted_at + " (UTC), Version: " + details.legalConsentVersion + "\n"
+    : "\nYou expressly requested early performance and acknowledged that the statutory right expires upon full performance if the legal conditions are met.\nConfirmed: " + detailResult.data.terms_accepted_at + " (UTC), version: " + details.legalConsentVersion + "\n") : "";
+  const withdrawalInfo = lang === "de"
+    ? "\nVerbraucher können grundsätzlich innerhalb von 14 Tagen ab Vertragsabschluss ohne Begründung widerrufen bzw. zurücktreten. Senden Sie Ihre eindeutige Erklärung an info@elitecv.ch oder an Klaudio Batinić, EliteCV, Schulgutstrasse 1, 8953 Dietikon, Schweiz. Hinweise, Muster und Online-Funktion: " + baseUrl + "/widerrufsrecht\n"
+    : "\nConsumers generally have 14 days from contract conclusion to withdraw without giving reasons. Send your clear declaration to info@elitecv.ch or Klaudio Batinić, EliteCV, Schulgutstrasse 1, 8953 Dietikon, Switzerland. Instructions, model and online function: " + baseUrl + "/widerrufsrecht\n";
+
   await sendOnce(orderId,"customer",() => sendMail({
     from: (market === "DE" ? process.env.SMTP_FROM_DE : process.env.SMTP_FROM_AT) || undefined,
     to:customer.email,
     subject:lang === "de" ? `EliteCV – Bestellung Nr. ${order.order_number} bestätigt`
       : `EliteCV – order no. ${order.order_number} confirmed`,
-    text:lang === "de" ? `Guten Tag ${name}\n\nVielen Dank für Ihre Bestellung. Ihre Zahlung wurde bestätigt.\n\nBestellung Nr. ${order.order_number}\n${orderLabel}\n${prices}\n\nGesamtbetrag: ${total}\nDokumentsprache: ${order.document_language.toUpperCase()}${languages ? "\nMotivationsschreiben: "+languages.toUpperCase() : ""}\n${generatorText}\nFreundliche Grüsse\nEliteCV\n${baseUrl}`
-      : `Hello ${name}\n\nThank you for your order. Your payment has been confirmed.\n\nOrder no. ${order.order_number}\n${orderLabel}\n${prices}\n\nTotal: ${total}\nDocument language: ${order.document_language.toUpperCase()}${languages ? "\nCover letter: "+languages.toUpperCase() : ""}\n${generatorText}\nKind regards\nEliteCV\n${baseUrl}`,
+    text:lang === "de" ? `Guten Tag ${name}\n\nVielen Dank für Ihre Bestellung. Ihre Zahlung wurde bestätigt.\n\nBestellung Nr. ${order.order_number}\n${orderLabel}\n${prices}\n\nGesamtbetrag: ${total}\nDokumentsprache: ${order.document_language.toUpperCase()}${languages ? "\nMotivationsschreiben: "+languages.toUpperCase() : ""}\n${consentSummary}${withdrawalInfo}${generatorText}\nFreundliche Grüsse\nEliteCV\n${baseUrl}`
+      : `Hello ${name}\n\nThank you for your order. Your payment has been confirmed.\n\nOrder no. ${order.order_number}\n${orderLabel}\n${prices}\n\nTotal: ${total}\nDocument language: ${order.document_language.toUpperCase()}${languages ? "\nCover letter: "+languages.toUpperCase() : ""}\n${consentSummary}${withdrawalInfo}${generatorText}\nKind regards\nEliteCV\n${baseUrl}`,
   }));
 
   const docs = await db.from("order_documents").select("id",{count:"exact",head:true}).eq("order_id",orderId);
   if (docs.error) throw new Error("Document count unavailable");
-  const detailResult = await db.from("eu_live_order_details").select("details").eq("order_id",orderId).maybeSingle();
-  if (detailResult.error || !detailResult.data) throw new Error("Order details not available");
-  const details = detailResult.data.details as Record<string,unknown>;
+
   const detailText = Object.entries(details).filter(([,v]) => typeof v === "string" && v).map(([k,v]) => `${k}: ${v}`).join("\n\n");
   await sendOnce(orderId,"internal",() => sendMail({
     to:recipient,replyTo:customer.email,
