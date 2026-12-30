@@ -9,7 +9,7 @@ if (process.argv[2] !== "--send-to-owner" ||
 const src = new URL("../src/", import.meta.url);
 registerHooks({resolve(specifier, context, nextResolve) {
   if (specifier.startsWith("@/")) return nextResolve(new URL(specifier.slice(2)+".ts",src).href,context);
-  if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) return nextResolve(specifier+".ts",context);
+  if (context.parentURL?.startsWith(src.href) && specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) return nextResolve(specifier+".ts",context);
   return nextResolve(specifier,context);
 }});
 const timer = setTimeout(() => {console.error("[eu-smtp-smoke] SMTP timeout");process.exit(3);},45000);
