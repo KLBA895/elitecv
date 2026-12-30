@@ -18,7 +18,7 @@ const laws = {
     consumerLaw: "Bürgerliches Gesetzbuch (BGB), insbesondere §§ 312 ff., 355 ff. und 327 ff., sowie das Einführungsgesetz zum BGB (EGBGB)",
     withdrawal: "§§ 312g, 355 und 356 BGB",
     service: "§ 356 Abs. 4 BGB",
-    digital: "§ 356 Abs. 5 BGB",
+    digital: "§ 356 Abs. 6 BGB",
     imprint: "§ 5 Digitale-Dienste-Gesetz (DDG)",
     venue: "Für Verbraucher gelten die gesetzlichen Gerichtsstände. Eine Gerichtsstandsvereinbarung zulasten von Verbrauchern wird nicht getroffen.",
     law: "Es gilt deutsches Recht. Bei Verbrauchern gilt diese Rechtswahl nur insoweit, als dadurch nicht der Schutz entzogen wird, der ihnen durch zwingende Bestimmungen des Rechts ihres gewöhnlichen Aufenthaltsstaates gewährt wird.",
@@ -26,7 +26,7 @@ const laws = {
   },
   AT: {
     country: "Österreich",
-    consumerLaw: "Fern- und Auswärtsgeschäfte-Gesetz (FAGG), Konsumentenschutzgesetz (KSchG), ABGB und einschlägige unionsrechtliche Vorschriften",
+    consumerLaw: "Fern- und Auswärtsgeschäfte-Gesetz (FAGG), Konsumentenschutzgesetz (KSchG), Verbrauchergewährleistungsgesetz (VGG), ABGB und einschlägige unionsrechtliche Vorschriften",
     withdrawal: "§§ 11 ff. FAGG",
     service: "§ 18 Abs. 1 Z 1 FAGG",
     digital: "§ 18 Abs. 1 Z 11 FAGG",
