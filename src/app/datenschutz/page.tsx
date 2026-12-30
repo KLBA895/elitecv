@@ -1,17 +1,19 @@
-import { headers } from "next/headers";
+import type { Metadata } from "next";
 import MarketLegalPage from "@/components/MarketLegalPage";
-import { resolveRequestMarket } from "@/lib/market-request";
+import { resolveLegalMarket } from "@/lib/legal-market";
 import SwissLegalPage from "@/components/legal/SwissDatenschutzPage";
 
 type Props = { searchParams: Promise<{ market?: string | string[] }> };
 
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const market = await resolveLegalMarket(searchParams);
+  if (market === "DE") return { title: "Datenschutz Deutschland | EliteCV", description: "Rechtliche Informationen für Bestellungen bei EliteCV in Deutschland." };
+  if (market === "AT") return { title: "Datenschutz Österreich | EliteCV", description: "Rechtliche Informationen für Bestellungen bei EliteCV in Österreich." };
+  return {};
+}
+
 export default async function LegalRoute({ searchParams }: Props) {
-  const requestHeaders = await headers();
-  let market = resolveRequestMarket(requestHeaders);
-  if (!market && process.env.VERCEL_ENV === "preview" && (requestHeaders.get("host") ?? "").endsWith(".vercel.app")) {
-    const query = await searchParams;
-    if (query.market === "DE" || query.market === "AT") market = query.market;
-  }
+  const market = await resolveLegalMarket(searchParams);
   if (market === "DE" || market === "AT") {
     return <MarketLegalPage market={market} page="datenschutz" />;
   }
