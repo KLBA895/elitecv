@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
 
     // Defense in depth: exclude test sessions and preview-tagged sessions
     // before the first database or email side effect.
-    if (session.livemode !== true || session.metadata?.elitecv_mode === "dach-preview") {
+    if (session.livemode !== true || (session.metadata?.elitecv_mode === "dach-preview" || session.metadata?.elitecv_mode === "eu-preview")) {
       return NextResponse.json({ received: true, ignored: "preview-session" });
     }
 
@@ -122,6 +122,23 @@ export async function POST(req: NextRequest) {
  * Das verhindert mehrere Zugangscodes und mehrere E-Mails
  * bei parallelen Webhook-Aufrufen.
  */
+    // EU orders use a separate, fully testable payment validation path.
+    // No change to the existing CH or legacy fulfillment branches below.
+    if (session.metadata?.elitecv_mode === "dach-production" &&
+        (session.metadata.market === "DE" || session.metadata.market === "AT" ||
+         session.metadata.catalog_version === "eu-2027-v2")) {
+      const {processEuPaidEvent} = await import("@/lib/eu-live-order");
+      const {fulfillEuLiveOrder} = await import("@/lib/eu-live-fulfillment");
+      await processEuPaidEvent(event, {
+        confirm: async (args) => {
+          const {data,error} = await supabaseAdmin.rpc("confirm_live_stripe_payment", args);
+          return !error && !!data && typeof data === "object" &&
+            !Array.isArray(data) && data.success === true;
+        },
+        fulfill: fulfillEuLiveOrder,
+      });
+      return NextResponse.json({received:true,dach:true});
+    }
     // ELITECV_DACH_PAYMENT_CONFIRMATION
     if (session.metadata?.elitecv_mode === "dach-production") {
       const metadata = session.metadata;
@@ -181,10 +198,6 @@ export async function POST(req: NextRequest) {
       if (market === "CH" && catalogVersion === "ch-2027-v2") {
         const {fulfillChLiveOrder} = await import("@/lib/ch-live-fulfillment");
         await fulfillChLiveOrder(orderId);
-      }
-      if ((market === "DE" || market === "AT") && catalogVersion === "eu-2027-v2") {
-        const {fulfillEuLiveOrder} = await import("@/lib/eu-live-fulfillment");
-        await fulfillEuLiveOrder(orderId);
       }
       console.log("[EliteCV] DACH payment confirmed:", orderId);
 
