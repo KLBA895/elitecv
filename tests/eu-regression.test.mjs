@@ -301,6 +301,8 @@ function uploadFixture(market,overrides={}){
       }}}}}
     };
   },storage:{from(bucket){assert.equal(bucket,"elitecv-order-documents");return {
+    async info(path){calls.push(["info",path]);return overrides.infoError?{data:null,error:{message:"transport failure"}}:files.has(path)?{data:{size:files.get(path).size},error:null}:{data:null,error:{code:"NoSuchKey"}}},
+    async exists(path){calls.push(["exists",path]);if(overrides.infoError)throw Error("Storage unavailable");return {data:files.has(path),error:files.has(path)?null:{code:"NoSuchKey"}};},
     async download(path){calls.push(["download",path]);return {data:files.get(path)??null,error:files.has(path)?null:{message:"not found"}}},
     async remove(paths){calls.push(["remove",...paths]);paths.forEach(p=>files.delete(p));return {error:null};},
     async createSignedUploadUrl(path,options){assert.equal(options.upsert,false);calls.push(["sign",path]);return {data:{signedUrl:(overrides.signedOrigin??storageBase)+"/storage/v1/object/upload/sign/"+path+"?token=fixture"},error:null};}
@@ -346,3 +348,34 @@ test("EU upload HTTP handler: signed URL, completion, replay, invalid bytes and 
     assert.equal((await handleEuDocuments(uploadRequest(market,{action:"prepare",token:UPLOAD_TOKEN,files:[fileFixture]}),()=>external.db,storageBase)).status,400);
   }
 }));
+
+const {verifyEuStoredFiles}=await import("../src/lib/eu-upload-validation.ts");
+test("EU upload refuses oversized content before download and fails closed on storage errors",()=>withEnv(UPLOAD_ENV,async()=>{
+  for(const market of ["DE","AT"]){
+    const f=uploadFixture(market);
+    const send=body=>handleEuDocuments(uploadRequest(market,{token:UPLOAD_TOKEN,...body}),()=>f.db,storageBase);
+    assert.equal((await send({action:"prepare",files:[fileFixture]})).status,200);
+    const path=f.getIntents()[0].storage_path;
+    f.files.set(path,{size:MAX_FILE_SIZE+1});
+    assert.equal((await send({action:"complete"})).status,400);
+    assert.equal(f.files.has(path),false);
+    assert.equal(f.calls.some(x=>x[0]==="download"),false);
+    assert.equal(f.documents.size,0);
+    const unavailable=uploadFixture(market,{infoError:true});
+    const res=await handleEuDocuments(uploadRequest(market,{action:"prepare",token:UPLOAD_TOKEN,files:[fileFixture]}),()=>unavailable.db,storageBase);
+    assert.equal(res.status,400);
+    assert.equal(unavailable.calls.some(x=>["download","remove","sign","confirm"].includes(x[0])),false);
+  }
+}));
+test("EU checkout rechecks actual storage size and presence, not just the database reservation",async()=>{
+  const f=uploadFixture("DE");
+  const row={order_id:UPLOAD_ID,slot:0,original_name:"CV.pdf",expected_size:8,document_type:"customer_upload",extension:"pdf",storage_path:UPLOAD_ID+"/eu-22222222-2222-4222-8222-222222222222.pdf",confirmed_at:new Date().toISOString()};
+  const storage=f.db.storage.from("elitecv-order-documents");
+  await assert.rejects(()=>verifyEuStoredFiles(storage,UPLOAD_ID,[row]),/missing or has changed/);
+  f.files.set(row.storage_path,{size:9});
+  await assert.rejects(()=>verifyEuStoredFiles(storage,UPLOAD_ID,[row]),/missing or has changed/);
+  f.files.set(row.storage_path,{size:8});
+  await verifyEuStoredFiles(storage,UPLOAD_ID,[row]);
+  await assert.rejects(()=>verifyEuStoredFiles(storage,UPLOAD_ID,[{...row,confirmed_at:null}]),/missing or has changed/);
+  assert.equal(f.calls.some(x=>x[0]==="download"),false);
+});
