@@ -3,6 +3,7 @@
 **Status: neue Bestellstrecke im Testmodus. Kein Produktions-Release.** Schweizer Anbieter: Klaudio Batinić, EliteCV. Keine Niederlassung in DE/AT behaupten. Bestehende CH- und DE/AT-Bestellmöglichkeiten nicht ersetzen.
 
 ## Technische Nachweise
+- [x] 31.12.2026: Öffentliche Domains `www.elitecv.de` und `www.elitecv.at` im Browser geprüft: CV-Angebotsgruppe wählen, CV Professional (219 EUR) auswählen, gewähltes Paket und unverbindliche Anfrage werden angezeigt. Anfrage-Link führt auf ein sichtbares Kontaktformular und `mailto:info@elitecv.ch`; kein Formular abgeschickt, kein Versandnachweis. Online-Zahlung ist wie vorgesehen nicht freigeschaltet. Neue DE-/AT-Vorschau aus Build `dpl_Ex5BF8PWtZA1FTSESnqs1L8A8qrW` für beide Märkte HTTP 200.
 - [x] Vercel-Preview erfolgreich für Commit 1f0b699 (Vertragskopie); DE/AT-Vorschau, DE-AGB, AT-Rücktrittsbelehrung HTTP 200; Release-Status `test`.
 - [x] 19 Offline-Regressionstests (Preise, Einwilligungen, Verifikation, E-Mail-Wiederholungen, Vertragsanlage). Datenbank und Versand in diesen Tests simuliert.
 - [x] SMTP-Smoke-Test: Vercel-Preview `dpl_CeGgDyVcwzuvcGQ6F1Qw8bDnG2mV`, Commit `9aec5d0`: tatsächlicher SMTP-Server hat die interne Nachricht mit zwei fiktiven Vertragsanlagen an info@elitecv.ch angenommen. Keine echte Bestellung, keine Zahlung.
