@@ -104,3 +104,36 @@ export function validateEuUploadIntents(orderId: string, expectedCount: number, 
     paths.add(row.storage_path);
   }
 }
+
+/** Storage supplies object metadata; do not download oversized objects merely to check their size.
+ * A missing key is different from missing permission, a missing bucket or transport failure.
+ */
+type StorageMetadataReader = {
+  info(path: string): Promise<{data:unknown;error:unknown}>;
+  exists(path: string): Promise<{data:unknown;error:unknown}>;
+};
+export async function inspectEuStoredObject(storage: StorageMetadataReader, path: string, expectedSize: number): Promise<"valid"|"invalid"|"missing"> {
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 1 || expectedSize > MAX_FILE_SIZE)
+    throw new Error("Invalid expected document size");
+  const result = await storage.info(path);
+  if (result.error) {
+    // The SDK's exists method distinguishes a missing key from permissions/network errors.
+    const existence = await storage.exists(path);
+    if (existence.data === false) return "missing";
+    throw new Error("Storage metadata unavailable");
+  }
+  if (!result.data || typeof result.data !== "object") throw new Error("Storage metadata unavailable");
+  const size = (result.data as {size?:unknown}).size;
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0) throw new Error("Storage size unavailable");
+  return size === expectedSize && size <= MAX_FILE_SIZE ? "valid" : "invalid";
+}
+
+export const EU_DOCUMENT_BUCKET = "elitecv-order-documents";
+export async function verifyEuStoredFiles(storage: StorageMetadataReader, orderId: string, rows: readonly EuUploadIntent[]) {
+  if (!rows.length) return;
+  validateEuUploadIntents(orderId,rows.length,rows);
+  for (const row of rows) {
+    if (!row.confirmed_at || await inspectEuStoredObject(storage,row.storage_path,row.expected_size) !== "valid")
+      throw new Error("Verified EU document is missing or has changed");
+  }
+}
