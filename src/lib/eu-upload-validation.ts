@@ -47,8 +47,7 @@ export function validateConfirmedEuDocuments(
   orderId:string, expectedCount:number, jobSource:string|undefined, interview:boolean,
   intents:readonly ConfirmedIntent[], docs:readonly StoredDocument[]
 ): void {
-  const validPath=(path:string)=> typeof path==="string" &&
-    path.startsWith(orderId+"/") && /^eu-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|doc|docx|txt)$/i.test(path.slice(orderId.length+1));
+  const validPath=(path:string)=>isEuReservedPath(orderId,path);
   if (!Number.isSafeInteger(expectedCount) || expectedCount < 0 || expectedCount > MAX_FILES ||
       intents.length !== expectedCount || docs.length !== expectedCount ||
       (jobSource==="upload" && !intents.some(row=>row.document_type==="job_advertisement")) ||
@@ -63,5 +62,45 @@ export function validateConfirmedEuDocuments(
     paths.add(row.storage_path);slots.add(row.slot);
     const matches=docs.filter(d=>d.storage_path===row.storage_path && d.document_type===row.document_type && d.status==="draft" && d.deleted_at===null);
     if(matches.length!==1) throw new Error("EU document metadata mismatch");
+  }
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function euUploadTokenShape(token: unknown): token is string {
+  return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
+}
+type AccessRow = {order_id: unknown; expires_at: unknown; revoked_at: unknown};
+type OrderRow = {id: unknown; market: unknown; catalog_version: unknown; payment_status: unknown; order_status: unknown};
+export function validEuUploadAccess(access: AccessRow | null, order: OrderRow | null, market: "DE" | "AT", now: number): boolean {
+  return !!access && !!order && typeof access.order_id === "string" && UUID_PATTERN.test(access.order_id) &&
+    order.id === access.order_id && order.market === market && order.catalog_version === "eu-2027-v2" &&
+    order.payment_status === "pending" && order.order_status === "draft" && access.revoked_at === null &&
+    typeof access.expires_at === "string" && Number.isFinite(Date.parse(access.expires_at)) &&
+    Date.parse(access.expires_at) > now && Number.isFinite(now);
+}
+
+export function isEuReservedPath(orderId: string, path: unknown, extension?: string): boolean {
+  if (!UUID_PATTERN.test(orderId) || typeof path !== "string" || !path.startsWith(orderId + "/")) return false;
+  const match = /^eu-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|doc|docx|txt)$/.exec(path.slice(orderId.length+1));
+  return !!match && (extension === undefined || match[1] === extension);
+}
+
+export type EuUploadIntent = {
+  order_id: string; slot: number; original_name: string; expected_size: number;
+  document_type: Manifest["kind"]; extension: Extension; storage_path: string; confirmed_at: string | null;
+};
+// Revalidate stored records before obtaining signed URLs, reading, deleting or confirming objects.
+// A corrupted record may never address another customer's order path.
+export function validateEuUploadIntents(orderId: string, expectedCount: number, rows: readonly EuUploadIntent[]): void {
+  if (!Number.isSafeInteger(expectedCount) || expectedCount < 1 || expectedCount > MAX_FILES ||
+      rows.length !== expectedCount) throw new Error("Invalid upload reservation count");
+  const manifest = parseManifest(rows.map(r=>({name:r.original_name,size:r.expected_size,kind:r.document_type})));
+  const paths = new Set<string>();
+  for (const [i, row] of rows.entries()) {
+    if (row.order_id !== orderId || row.slot !== i || row.extension !== manifest[i].extension ||
+        !isEuReservedPath(orderId,row.storage_path,row.extension) || paths.has(row.storage_path) ||
+        (row.confirmed_at !== null && (typeof row.confirmed_at !== "string" || !Number.isFinite(Date.parse(row.confirmed_at)))))
+      throw new Error("Invalid upload reservation");
+    paths.add(row.storage_path);
   }
 }
