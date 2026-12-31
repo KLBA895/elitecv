@@ -262,3 +262,87 @@ test("EU live payment event validates both Stripe success events and rejects tes
     assert.deepEqual(calls.map(x=>x[0]),["confirm","fulfill","confirm","fulfill"]);
   }
 });
+
+const {handleEuDocuments}=await import("../src/lib/eu-documents-handler.ts");
+const {hashOrderAccessToken}=await import("../src/lib/customer-access/order-token.ts");
+const UPLOAD_ID="11111111-1111-4111-8111-111111111111";
+const FOREIGN_ID="33333333-3333-4333-8333-333333333333";
+const UPLOAD_TOKEN="A".repeat(43);
+const UPLOAD_ENV={VERCEL_ENV:"production",ELITECV_EU_CHECKOUT_MODE:"live",ELITECV_EU_LEGAL_READY:"yes",STRIPE_SECRET_KEY:"sk_live_FIXTURE_ONLY"};
+const fileFixture={name:"CV.pdf",size:8,kind:"customer_upload"};
+const storageBase="https://storage.example.invalid";
+function uploadRequest(market,body,originMarket=market){
+  const host="elitecv."+market.toLowerCase();
+  return new Request("https://"+host+"/api/orders/eu-documents",{method:"POST",headers:{host,origin:"https://elitecv."+originMarket.toLowerCase(),"content-type":"application/json"},body:JSON.stringify(body)});
+}
+function uploadFixture(market,overrides={}){
+  const token={order_id:UPLOAD_ID,expires_at:new Date(Date.now()+60000).toISOString(),revoked_at:null,...overrides.access};
+  const order={id:UPLOAD_ID,market,catalog_version:"eu-2027-v2",payment_status:"pending",order_status:"draft",...overrides.order};
+  const calls=[],files=new Map(),documents=new Map();let intents=overrides.intents??[];
+  const db={from(table){
+    return {
+      select(){return {eq(column,value){return {
+        async maybeSingle(){
+          if(table==="order_access_tokens")return {data:value===hashOrderAccessToken(UPLOAD_TOKEN)?token:null,error:null};
+          if(table==="service_orders")return {data:order,error:null};
+          if(table==="eu_live_order_details")return {data:{expected_file_count:overrides.count??1},error:null};
+          throw Error("Unexpected select");
+        },
+        async order(){assert.equal(table,"eu_live_upload_intents");assert.equal(value,UPLOAD_ID);return {data:intents,error:null}}
+      }}}},
+      async upsert(data,options){
+        calls.push(["upsert",table]);
+        if(table==="eu_live_upload_intents"){if(!intents.length)intents=data.map(x=>({...x,confirmed_at:null}));return {error:null};}
+        if(table==="order_documents"){assert.equal(data.order_id,UPLOAD_ID);documents.set(data.storage_path,data);return {error:null};}
+        throw Error("Unexpected upsert");
+      },
+      update(patch){return {eq(column,value){assert.equal(value,UPLOAD_ID);return {async eq(slot,index){
+        assert.equal(table,"eu_live_upload_intents");calls.push(["confirm",index]);intents[index]={...intents[index],...patch};return {error:null};
+      }}}}}
+    };
+  },storage:{from(bucket){assert.equal(bucket,"elitecv-order-documents");return {
+    async download(path){calls.push(["download",path]);return {data:files.get(path)??null,error:files.has(path)?null:{message:"not found"}}},
+    async remove(paths){calls.push(["remove",...paths]);paths.forEach(p=>files.delete(p));return {error:null};},
+    async createSignedUploadUrl(path,options){assert.equal(options.upsert,false);calls.push(["sign",path]);return {data:{signedUrl:(overrides.signedOrigin??storageBase)+"/storage/v1/object/upload/sign/"+path+"?token=fixture"},error:null};}
+  }}}};
+  return {db,calls,files,documents,getIntents:()=>intents};
+}
+test("EU upload HTTP handler: invalid token, expired/revoked access and wrong market never touch documents or storage",()=>withEnv(UPLOAD_ENV,async()=>{
+  for(const market of ["DE","AT"]){
+    for(const overrides of [{access:{expires_at:"not-a-date"}},{access:{expires_at:"2020-01-01"}},{access:{revoked_at:"2020-01-01"}},
+      {order:{market:market==="DE"?"AT":"DE"}},{order:{id:FOREIGN_ID}},{order:{payment_status:"paid"}},{order:{order_status:"cancelled"}}]){
+      const f=uploadFixture(market,overrides);
+      const res=await handleEuDocuments(uploadRequest(market,{action:"prepare",token:UPLOAD_TOKEN,files:[fileFixture]}),()=>f.db,storageBase);
+      assert.equal(res.status,403);assert.deepEqual(f.calls,[]);
+    }
+    const f=uploadFixture(market);
+    for(const token of ["wrong","B".repeat(43)]){
+      assert.equal((await handleEuDocuments(uploadRequest(market,{action:"prepare",token,files:[fileFixture]}),()=>f.db,storageBase)).status,403);
+    }
+    assert.equal((await handleEuDocuments(uploadRequest(market,{action:"prepare",token:UPLOAD_TOKEN,files:[fileFixture]},market==="DE"?"AT":"DE"),()=>{throw Error("DB must not be touched")},storageBase)).status,403);
+    assert.deepEqual(f.calls,[]);
+  }
+}));
+test("EU upload HTTP handler: signed URL, completion, replay, invalid bytes and foreign reservation path",()=>withEnv(UPLOAD_ENV,async()=>{
+  for(const market of ["DE","AT"]){
+    const f=uploadFixture(market);
+    const send=(body)=>handleEuDocuments(uploadRequest(market,{token:UPLOAD_TOKEN,...body}),()=>f.db,storageBase);
+    const res=await send({action:"prepare",files:[fileFixture]});assert.equal(res.status,200);
+    const result=await res.json(),path=f.getIntents()[0].storage_path;
+    assert.ok(result.files[0].url.includes(path));assert.equal(result.files[0].uploaded,false);
+    f.files.set(path,new Blob(["bad data"]));assert.equal((await send({action:"complete"})).status,400);
+    assert.equal(f.documents.size,0);assert.equal(f.files.has(path),false);
+    f.files.set(path,new Blob(["%PDF-1.7"]));
+    assert.equal((await send({action:"complete"})).status,200);assert.equal(f.documents.size,1);
+    assert.equal((await send({action:"complete"})).status,200);assert.equal(f.calls.filter(x=>x[0]==="confirm").length,1);
+    const retry=await send({action:"prepare",files:[fileFixture]});assert.equal((await retry.json()).files[0].uploaded,true);
+    const foreignPath=FOREIGN_ID+"/eu-22222222-2222-4222-8222-222222222222.pdf";
+    const bad=uploadFixture(market,{intents:[{...f.getIntents()[0],storage_path:foreignPath,confirmed_at:null}]});
+    for(const body of [{action:"prepare",files:[fileFixture]},{action:"complete"}]){
+      assert.equal((await handleEuDocuments(uploadRequest(market,{token:UPLOAD_TOKEN,...body}),()=>bad.db,storageBase)).status,400);
+    }
+    assert.equal(bad.calls.some(x=>["download","remove","sign","confirm"].includes(x[0])),false);
+    const external=uploadFixture(market,{signedOrigin:"https://unrelated.example.invalid"});
+    assert.equal((await handleEuDocuments(uploadRequest(market,{action:"prepare",token:UPLOAD_TOKEN,files:[fileFixture]}),()=>external.db,storageBase)).status,400);
+  }
+}));
