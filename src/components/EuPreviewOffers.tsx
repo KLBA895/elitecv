@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PricingCatalog } from "./PricingCatalog";
 import OrderConfigurator from "./OrderConfigurator";
 import { MARKETS, type Market, type Language } from "../lib/markets";
 import type { PlanKey } from "../lib/products";
+import { getProductForMarket as getEuProduct } from "../lib/eu-preview-products";
+import { getPriceCents } from "../lib/pricing";
+import { formatMarketPrice } from "../lib/order-pricing";
 
 interface DachHomeOffersProps {
   language: Language;
@@ -23,6 +26,8 @@ export default function EuPreviewOffers({
 }: DachHomeOffersProps) {
   const [plan, setPlan] = useState<PlanKey | null>(null);
   const de = language === "de";
+  const orderPanel = useRef<HTMLDivElement>(null);
+  const [selectionRevision, setSelectionRevision] = useState(0);
   const [mode, setMode] = useState<"catalog" | "test" | "live">("catalog");
   useEffect(() => {
     const controller = new AbortController();
@@ -36,15 +41,21 @@ export default function EuPreviewOffers({
   const liveCheckout = mode === "live";
   const effectiveCatalogOnly = publicCatalogOnly || mode === "catalog";
 
+  // Scroll only after React has committed the selected plan and its next step.
+  // Keep the same target in catalog, test and live modes, including re-selection.
+  useEffect(() => {
+    if (plan && selectionRevision > 0) {
+      orderPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [plan, selectionRevision, effectiveCatalogOnly]);
+
   function selectPlan(nextPlan: PlanKey | null) {
     setPlan(nextPlan);
-    if (nextPlan && !effectiveCatalogOnly) requestAnimationFrame(() => {
-      document.getElementById("auftrag")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
+    if (nextPlan) setSelectionRevision(n => n + 1);
   }
+
+  const selectedName = plan ? getEuProduct(market, plan).name[language] : "";
+  const selectedPrice = plan ? formatMarketPrice(market, getPriceCents(market, plan)) : "";
 
   return (
     <section id="preise" className="mx-auto w-full max-w-7xl px-6 pb-20 pt-6">
@@ -101,25 +112,29 @@ export default function EuPreviewOffers({
         liveCheckout={liveCheckout}
         euCheckout={true}
       />
+      <div id="auftrag" ref={orderPanel} className="scroll-mt-24">
       {effectiveCatalogOnly ? (
-        <div className="mt-8 rounded-2xl border border-[#C9A95A]/40 bg-[#FFFCF5] p-6">
+        <div className="mt-8 rounded-2xl border border-[#C9A95A]/40 bg-[#FFFCF5] p-6" aria-live="polite">
+          {plan && (
+            <div className="mb-4 rounded-xl border border-[#C9A95A]/40 bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#0A1F44]/65">{de ? "Ihre gewählte Leistung" : "Your selected service"}</p>
+              <p className="mt-1 text-lg font-semibold">{selectedName} · {selectedPrice}</p>
+            </div>
+          )}
           <h3 className="text-xl font-semibold">{de ? "Individuelles Angebot anfragen" : "Request an individual offer"}</h3>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#0A1F44]/75">
             {de
-              ? "Wählen Sie zunächst die gewünschte Leistung aus. Für die verbindliche Bestellung, die sichere Übermittlung Ihrer Unterlagen und die Zahlungsabwicklung stimmen wir den nächsten Schritt persönlich mit Ihnen ab."
-              : "Select the service you are interested in. We will coordinate the binding order, secure document transfer and payment process with you personally."}
+              ? "Der Online-Checkout ist derzeit noch nicht freigeschaltet. Sie können eine unverbindliche Anfrage stellen. Es wird keine Zahlung ausgelöst."
+              : "Online checkout is not yet enabled. You can send a non-binding enquiry. No payment will be initiated."}
           </p>
           <a href="/kontakt" className="mt-5 inline-flex rounded-xl bg-[#0A1F44] px-5 py-3 text-sm font-semibold text-white hover:bg-[#17345f]">
-            {de ? "Kontakt aufnehmen" : "Contact us"}
+            {de ? "Unverbindlich anfragen" : "Request information"}
           </a>
         </div>
       ) : (
-        <div id="auftrag" className="scroll-mt-24">
-          {plan && (
-            <OrderConfigurator key={market + ":" + plan + ":" + mode} market={market} language={language} plan={plan} liveCheckout={liveCheckout} euCheckout={true} />
-          )}
-        </div>
+        plan && <OrderConfigurator key={market + ":" + plan + ":" + mode} market={market} language={language} plan={plan} liveCheckout={liveCheckout} euCheckout={true} />
       )}
+      </div>
     </section>
   );
 }
