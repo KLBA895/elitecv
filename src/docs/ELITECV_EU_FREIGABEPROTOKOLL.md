@@ -48,3 +48,10 @@ Erst nach belegter Erledigung und ausdrücklicher Freigabe des Inhabers: kontrol
 - Vertragsbestätigung AT: https://ris.bka.gv.at/Dokumente/Bundesnormen/NOR40245431/NOR40245431.html
 
 Dieses Protokoll ist ein Arbeits- und Freigabestand, keine abschliessende steuerliche oder rechtliche Beurteilung.
+
+## Technischer Nachweis: isolierter EU-Sandbox-Zahlungsfluss (31.12.2026)
+- [x] Separate Testtabellen `eu_test_orders` und `eu_test_payment_events` im bestehenden Supabase-Projekt; Service-Role-only, RLS aktiv, keine Kunden- oder Dokumentdaten.
+- [x] Isolierter Preview-Webhook mit Stripe-Signaturprüfung, Testschlüssel, Markt-/Betrags-/Währungsabgleich; atomarer DB-Statuswechsel. SQL-Transaktion: Replay, falscher Markt und falscher Preis geprüft und zurückgerollt.
+- [x] Vercel Preview `dpl_14eGjpUqUUpLKogPiVvHcqZXMbUR`, Code-Commit `8f66aa85467669ae14ddfad0c66309f2ab952080`; separater Stripe-Sandbox-Webhook `we_1Usk0OBzFYrmoaZ8e6iB2etf`.
+- [x] Tatsächliche Browser-Checkouts mit Stripe-Testkarte: DE 219,00 EUR und AT 219,00 EUR; beide Rückkehrseiten melden bestätigte Testzahlung. Read-only DB-Abgleich: beide `paid`, `paid_at` gesetzt, jeweils genau ein signiertes Zahlungsevent.
+- [ ] Dieser Nachweis ist kein vollständiger Live-Bestell-/Versandtest: echte Kundendaten, produktiver Bestellregistereintrag, Mailzustellung, Vertragskopie und Live-Freigabe bleiben separat zu prüfen. CH, Produktionsbestellungen und Live-Schalter unverändert. Keine neue kostenpflichtige Infrastruktur.
