@@ -2,9 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { hashOrderAccessToken } from "@/lib/customer-access/order-token";
 import { getEuLiveOriginMarket, type EuMarket } from "@/lib/eu-live-guard";
-import { MAX_FILE_SIZE, TYPES, type EuUploadIntent, parseManifest, validBytes, euUploadTokenShape, validEuUploadAccess, validateEuUploadIntents } from "@/lib/eu-upload-validation";
+import { MAX_FILE_SIZE, TYPES, type EuUploadIntent, parseManifest, validBytes, euUploadTokenShape, validEuUploadAccess, validateEuUploadIntents, inspectEuStoredObject, EU_DOCUMENT_BUCKET } from "@/lib/eu-upload-validation";
 
-const BUCKET = "elitecv-order-documents";
+const BUCKET = EU_DOCUMENT_BUCKET;
 type Intent = EuUploadIntent;
 
 function reply(data: unknown, status = 200) {
@@ -68,18 +68,23 @@ export async function handleEuDocuments(request: Request, getDb: () => SupabaseC
       }
       const files = [];
       for (const r of rows) {
+        const state = await inspectEuStoredObject(storage,r.storage_path,r.expected_size);
         if (r.confirmed_at) {
+          if (state !== "valid") throw new Error("Confirmed file unavailable");
           files.push({slot:r.slot,uploaded:true,mime:TYPES[r.extension]});
           continue;
         }
-        // Check for an already uploaded object when a browser retries.
-        const existing = await storage.download(r.storage_path);
-        if (existing.data) {
+        // Inspect metadata before transferring bytes; recheck the blob after download.
+        if (state === "valid") {
+          const existing = await storage.download(r.storage_path);
+          if (existing.error || !existing.data) throw new Error("Upload read unavailable");
           if (existing.data.size === r.expected_size &&
               validBytes(new Uint8Array(await existing.data.arrayBuffer()),r.extension)) {
             files.push({slot:r.slot,uploaded:true,mime:TYPES[r.extension]});
             continue;
           }
+        }
+        if (state !== "missing") {
           const removed = await storage.remove([r.storage_path]);
           if (removed.error) throw new Error("Invalid upload could not be reset");
         }
@@ -99,11 +104,24 @@ export async function handleEuDocuments(request: Request, getDb: () => SupabaseC
       const rows = await intentsFor(db,orderId);
       validateEuUploadIntents(orderId,details.expected_file_count,rows);
       for (const r of rows) {
-        if (r.confirmed_at) continue;
+        const state = await inspectEuStoredObject(storage,r.storage_path,r.expected_size);
+        if (r.confirmed_at) {
+          if (state !== "valid") throw new Error("Confirmed file unavailable");
+          continue;
+        }
+        if (state !== "valid") {
+          if (state === "invalid") {
+            const removed = await storage.remove([r.storage_path]);
+            if (removed.error) throw new Error("Invalid upload could not be reset");
+          }
+          return reply({success:false,error:"File content could not be verified"},400);
+        }
         const {data:blob,error} = await storage.download(r.storage_path);
-        if (error || !blob || blob.size !== r.expected_size || blob.size > MAX_FILE_SIZE ||
+        if (error || !blob) throw new Error("Upload read unavailable");
+        if (blob.size !== r.expected_size || blob.size > MAX_FILE_SIZE ||
             !validBytes(new Uint8Array(await blob.arrayBuffer()),r.extension)) {
-          if (blob) await storage.remove([r.storage_path]);
+          const removed = await storage.remove([r.storage_path]);
+          if (removed.error) throw new Error("Invalid upload could not be reset");
           return reply({success:false,error:"File content could not be verified"},400);
         }
         const {error:metadataError} = await db.from("order_documents").upsert({
