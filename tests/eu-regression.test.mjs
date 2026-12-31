@@ -233,3 +233,32 @@ test("sandbox checkout and paid result bind mode, currency, market and exact amo
     assert.equal(validEuPreviewSession({...paid,payment_status:"unpaid"},market,"paid"),false);
   }
 });
+
+const {euPaidEventArgs,processEuPaidEvent}=await import("../src/lib/eu-live-order.ts");
+test("EU live payment event validates both Stripe success events and rejects test/mismatched events before effects",async()=>{
+  for(const market of ["DE","AT"]){
+    const id="11111111-1111-4111-8111-111111111111";
+    const session={object:"checkout.session",id:"cs_live_FIXTURE123",livemode:true,mode:"payment",status:"complete",payment_status:"paid",
+      amount_total:21900,currency:"eur",client_reference_id:id,
+      metadata:{elitecv_mode:"dach-production",market,currency:"EUR",total_cents:"21900",order_id:id,order_number:"42",catalog_version:"eu-2027-v2"}};
+    const event={id:"evt_FIXTURE123",type:"checkout.session.completed",livemode:true,created:1798680000,data:{object:session}};
+    const args=euPaidEventArgs(event);
+    assert.equal(args.p_market,market);assert.equal(args.p_amount_cents,21900);assert.equal(args.p_order_number,42);
+    assert.equal(euPaidEventArgs({...event,type:"checkout.session.async_payment_succeeded"}).p_event_type,"checkout.session.async_payment_succeeded");
+    const calls=[];const deps={confirm:async a=>{calls.push(["confirm",a]);return true},fulfill:async id=>{calls.push(["fulfill",id])}};
+    for(const patch of [{livemode:false},{id:"cs_test_FIXTURE123"},{mode:"subscription"},{status:"open"},{payment_status:"unpaid"},{currency:"chf"},{amount_total:21901},
+      {client_reference_id:"another"},{metadata:{...session.metadata,market:"CH"}},{metadata:{...session.metadata,catalog_version:"ch-2027-v2"}},
+      {metadata:{...session.metadata,total_cents:"2.19e4"}},{metadata:{...session.metadata,order_number:"042"}},
+      {metadata:{...session.metadata,elitecv_mode:"eu-preview"}}]){
+      await assert.rejects(()=>processEuPaidEvent({...event,data:{object:{...session,...patch}}},deps),/metadata mismatch/);
+      assert.equal(calls.length,0);
+    }
+    await assert.rejects(()=>processEuPaidEvent({...event,livemode:false},deps),/metadata mismatch/);
+    await assert.rejects(()=>processEuPaidEvent({...event,type:"checkout.session.expired"},deps),/metadata mismatch/);
+    await assert.rejects(()=>processEuPaidEvent(event,{...deps,confirm:async()=>false}),/confirmation failed/);
+    assert.equal(calls.length,0);
+    await processEuPaidEvent(event,deps);
+    await processEuPaidEvent(event,deps);
+    assert.deepEqual(calls.map(x=>x[0]),["confirm","fulfill","confirm","fulfill"]);
+  }
+});
