@@ -12,7 +12,7 @@ registerHooks({resolve(specifier,context,nextResolve){
   if(context.parentURL?.startsWith(src.href)&&specifier.startsWith(".")&&!/\.[a-z]+$/i.test(specifier))return nextResolve(specifier+".ts",context);
   return nextResolve(specifier,context);
 }});
-const {prepareStripeOrder}=await import("../src/lib/eu-live-order.ts");
+const {prepareStripeOrder,processEuPaidEvent}=await import("../src/lib/eu-live-order.ts");
 const {normalizeEuOrderDetails}=await import("../src/lib/eu-order-details.ts");
 const {createEuContractSnapshot}=await import("../src/lib/eu-contract-snapshot.ts");
 const {fulfillEuOrderWithDependencies}=await import("../src/lib/eu-fulfillment-core.ts");
@@ -68,7 +68,7 @@ const deps={db:adapter,sendMail:async options=>{
 const stripe=new Stripe("sk_test_fixture_not_a_real_key");
 const webhookSecret="whsec_fixture_local_only";
 function verifiedEvent(session,quote,order,eventId){
-  const raw=JSON.stringify({id:eventId,object:"event",livemode:true,type:"checkout.session.completed",created:Math.floor(Date.now()/1000),data:{object:{id:session,livemode:true,mode:"payment",payment_status:"paid",client_reference_id:order.orderId,currency:"eur",amount_total:quote.totalCents,metadata:{elitecv_mode:"dach-production",order_id:order.orderId,market:quote.market,total_cents:String(quote.totalCents),currency:"EUR",catalog_version:quote.catalogVersion,order_number:String(order.orderNumber)}}}});
+  const raw=JSON.stringify({id:eventId,object:"event",livemode:true,type:"checkout.session.completed",created:Math.floor(Date.now()/1000),data:{object:{object:"checkout.session",id:session,livemode:true,mode:"payment",status:"complete",payment_status:"paid",client_reference_id:order.orderId,currency:"eur",amount_total:quote.totalCents,metadata:{elitecv_mode:"dach-production",order_id:order.orderId,market:quote.market,total_cents:String(quote.totalCents),currency:"EUR",catalog_version:quote.catalogVersion,order_number:String(order.orderNumber)}}}});
   const header=stripe.webhooks.generateTestHeaderString({payload:raw,secret:webhookSecret});
   assert.throws(()=>stripe.webhooks.constructEvent(raw,header,"whsec_wrong"));
   return stripe.webhooks.constructEvent(raw,header,webhookSecret);
@@ -116,16 +116,23 @@ try {
     await assert.rejects(()=>confirm(event,{market:market==="DE"?"AT":"DE"}));
     await assert.rejects(()=>fulfillEuOrderWithDependencies(order.orderId,deps),/not verified/i);
     assert.equal(await scalar("SELECT count(*)::int FROM public.payment_events WHERE order_id=$1",[order.orderId]),0);
-    const payment=await confirm(event);assert.equal(payment.paymentStatus,"paid");
-    assert.equal((await confirm(event)).reused,true);
-    assert.equal((await confirm({...event,id:eventId+"B"})).reused,true);
-    assert.equal(await scalar("SELECT count(*)::int FROM public.payment_events WHERE order_id=$1",[order.orderId]),1);
+    const webhookDeps={
+      confirm:async args=>{
+        const result=await scalar("SELECT public.confirm_live_stripe_payment($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",[
+          args.p_order_id,args.p_session_id,args.p_event_id,args.p_event_type,args.p_amount_cents,args.p_currency,
+          args.p_market,args.p_catalog_version,args.p_order_number,args.p_occurred_at]);
+        return result.success===true;
+      },
+      fulfill: id=>fulfillEuOrderWithDependencies(id,deps)
+    };
     const before=mail.length;
     failInternal=true;
-    await assert.rejects(()=>fulfillEuOrderWithDependencies(order.orderId,deps),/delivery failed/);
+    await assert.rejects(()=>processEuPaidEvent(event,webhookDeps),/delivery failed/);
     assert.equal(mail.length,before+1);
-    await fulfillEuOrderWithDependencies(order.orderId,deps);
-    await fulfillEuOrderWithDependencies(order.orderId,deps);
+    await processEuPaidEvent(event,webhookDeps);
+    await processEuPaidEvent({...event,id:eventId+"B"},webhookDeps);
+    assert.equal(await scalar("SELECT count(*)::int FROM public.payment_events WHERE order_id=$1",[order.orderId]),1);
+    assert.equal(await scalar("SELECT payment_status::text FROM public.service_orders WHERE id=$1",[order.orderId]),"paid");
     assert.equal(mail.length,before+2);
     assert.ok(mail[before].attachments[0].content.includes(details.fields.contractSnapshot));
     assert.equal(await scalar("SELECT count(*)::int FROM public.cv_access_codes WHERE customer_email=$1",[customer.email]),plan==="generatorProfessional"?1:0);
